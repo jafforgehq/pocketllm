@@ -5,9 +5,11 @@ import android.content.SharedPreferences
 import com.jafforge.pocketllm.data.repository.ChatRepositoryImpl
 import com.jafforge.pocketllm.data.repository.DeviceRepositoryImpl
 import com.jafforge.pocketllm.data.repository.ModelRepositoryImpl
+import com.jafforge.pocketllm.data.repository.SettingsRepositoryImpl
 import com.jafforge.pocketllm.domain.repository.ChatRepository
 import com.jafforge.pocketllm.domain.repository.DeviceRepository
 import com.jafforge.pocketllm.domain.repository.ModelRepository
+import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -50,4 +52,10 @@ abstract class RepositoryModule {
     abstract fun bindDeviceRepository(
         deviceRepositoryImpl: DeviceRepositoryImpl
     ): DeviceRepository
+    
+    @Binds
+    @Singleton
+    abstract fun bindSettingsRepository(
+        settingsRepositoryImpl: SettingsRepositoryImpl
+    ): SettingsRepository
 }

@@ -41,7 +41,7 @@ fun ModelPickerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Choose LLM Model") }
+                title = { Text("Pick Your Model") }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -108,10 +108,10 @@ private fun ModelCard(
                 if (modelInfo.isRecommended) {
                     AssistChip(
                         onClick = { },
-                        label = { Text("Recommended") },
+                        label = { Text("Popular") },
                         colors = AssistChipDefaults.assistChipColors(
-                            containerColor = Color.Green,
-                            labelColor = Color.White
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                            labelColor = MaterialTheme.colorScheme.onTertiary
                         )
                     )
                 }
@@ -130,7 +130,7 @@ private fun ModelCard(
             if (modelInfo.isDownloading) {
                 Column {
                     LinearProgressIndicator(
-                        progress = modelInfo.downloadProgress / 100f,
+                        progress = { modelInfo.downloadProgress / 100f },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -182,7 +182,7 @@ private fun ModelCard(
                             onClick = { },
                             enabled = false
                         ) {
-                            Text("Insufficient RAM")
+                            Text("Need more RAM")
                         }
                     }
                 }

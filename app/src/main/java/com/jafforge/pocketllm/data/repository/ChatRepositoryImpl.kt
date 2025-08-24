@@ -2,6 +2,7 @@ package com.jafforge.pocketllm.data.repository
 
 import android.content.Context
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ChatRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,13 +20,22 @@ class ChatRepositoryImpl @Inject constructor(
 ) : ChatRepository {
 
     private var llmInference: LlmInference? = null
+    private var currentSession: LlmInferenceSession? = null
     private var isInitializing = false
+    private var currentModelType: ModelType? = null
+    private var currentTemperature: Float = 0.7f
 
     override suspend fun initializeModel(modelType: ModelType): Boolean {
+        return initializeModelWithTemperature(modelType, currentTemperature)
+    }
+
+    private suspend fun initializeModelWithTemperature(modelType: ModelType, temperature: Float): Boolean {
         return try {
             if (isInitializing) return false
             
             isInitializing = true
+            currentModelType = modelType
+            currentTemperature = temperature
             
             val modelsDir = File(context.filesDir, "models")
             val modelFile = File(modelsDir, modelType.fileName)
@@ -35,16 +45,21 @@ class ChatRepositoryImpl @Inject constructor(
                 return false
             }
             
+            // Close existing resources
+            currentSession?.close()
             llmInference?.close()
             
-            // Create LlmInference using the correct MediaPipe GenAI API
-            // Based on MediaPipe GenAI 0.10.24 documentation
+            // Create base LlmInference (without temperature - handled by session)
             llmInference = LlmInference.createFromOptions(
                 context,
                 LlmInference.LlmInferenceOptions.builder()
                     .setModelPath(modelFile.absolutePath)
+                    .setMaxTokens(1024)
                     .build()
             )
+            
+            // Create session with temperature control
+            createNewSession(temperature)
             
             isInitializing = false
             true
@@ -54,13 +69,32 @@ class ChatRepositoryImpl @Inject constructor(
             false
         }
     }
+    
+    private fun createNewSession(temperature: Float) {
+        val inference = llmInference ?: return
+        
+        currentSession?.close()
+        currentSession = LlmInferenceSession.createFromOptions(
+            inference,
+            LlmInferenceSession.LlmInferenceSessionOptions.builder()
+                .setTemperature(temperature)
+                .build()
+        )
+        currentTemperature = temperature
+    }
 
-    override suspend fun generateResponse(prompt: String): Flow<String> = flow {
-        val inference = llmInference ?: throw IllegalStateException("Model not initialized")
+    override suspend fun generateResponse(prompt: String, temperature: Float): Flow<String> = flow {
+        // Check if temperature has changed - if so, create new session
+        if (temperature != currentTemperature) {
+            createNewSession(temperature)
+        }
+        
+        val session = currentSession ?: throw IllegalStateException("Session not initialized")
         
         try {
-            // Generate response using MediaPipe GenAI
-            val response = inference.generateResponse(prompt)
+            // Add the prompt to the session and generate response
+            session.addQueryChunk(prompt)
+            val response = session.generateResponse()
             emit(response)
         } catch (e: Exception) {
             throw e
@@ -68,10 +102,12 @@ class ChatRepositoryImpl @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     override suspend fun isModelInitialized(): Boolean {
-        return llmInference != null && !isInitializing
+        return llmInference != null && currentSession != null && !isInitializing
     }
 
     override fun cleanup() {
+        currentSession?.close()
+        currentSession = null
         llmInference?.close()
         llmInference = null
     }

@@ -1,17 +1,27 @@
 package com.jafforge.pocketllm.domain.model
 
-import java.text.SimpleDateFormat
-import java.util.*
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val content: String,
     val isUser: Boolean,
     val timestamp: Long = System.currentTimeMillis(),
-    val isComplete: Boolean = true
+    val isComplete: Boolean = true,
+    val generationStats: GenerationStats? = null,
+    val thinkingState: ThinkingState? = null
 ) {
-    fun getFormattedTime(): String {
-        val format = SimpleDateFormat("HH:mm", Locale.getDefault())
-        return format.format(Date(timestamp))
-    }
+    val formattedTime: String
+        get() = Instant.ofEpochMilli(timestamp)
+            .atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("HH:mm"))
+    
+    val hasStats: Boolean
+        get() = generationStats != null && !isUser
+        
+    val isThinking: Boolean
+        get() = !isUser && !isComplete && thinkingState != null
 }

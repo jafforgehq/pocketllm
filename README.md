@@ -126,64 +126,18 @@ app/src/main/java/com/jafforge/pocketllm/
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+We welcome contributions!
 
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🔒 Privacy & Security
-
-PocketLLM is designed with privacy as a core principle:
-
-- **No data transmission**: All processing happens locally on your device
-- **No analytics**: We don't collect usage data or analytics
-- **No accounts required**: Use the app without any sign-up process
-- **Open source**: Full transparency with open source code
-
-## 🆘 Support & FAQ
-
-### Common Issues
-
-**Q: The app crashes when I try to use a model**
-A: Ensure your device has sufficient RAM (6GB+) and storage space for the model.
-
-**Q: Model download is slow or fails**
-A: Check your internet connection and ensure you have enough free storage space.
-
-**Q: Responses are slow**
-A: Response time depends on your device's processor. Newer devices with more powerful CPUs will generate responses faster.
-
-### Getting Help
-
-- 🐛 Report bugs by creating an [issue](https://github.com/yourusername/PocketLLM/issues)
-- 💬 Join our [discussions](https://github.com/yourusername/PocketLLM/discussions) for questions
-- 📧 Email us at support@pocketllm.app
-
-## 🚀 Future Roadmap
-
-- [ ] Support for additional AI models (Llama, Gemma, etc.)
-- [ ] Custom model loading from Hugging Face
-- [ ] Conversation history persistence
-- [ ] Export chat conversations
-- [ ] Voice input and output
-- [ ] Multi-language support
-- [ ] Tablet-optimized UI
-- [ ] Performance optimizations
 
 ## 🙏 Acknowledgments
 
-- [MediaPipe](https://mediapipe.dev/) for on-device AI inference
-- [Qwen Team](https://huggingface.co/Qwen) for the excellent language models
-- [Android Jetpack](https://developer.android.com/jetpack) for modern Android development tools
+- [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/guide/) for on-device AI inference
+- [Huggingface](https://huggingface.co/) for the excellent language models
 - The open-source community for continuous inspiration and contributions
 
 ---
 
-Made with ❤️ for privacy-conscious mobile AI enthusiasts

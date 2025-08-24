@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.jafforge.pocketllm.presentation.chat.ChatScreen
 import com.jafforge.pocketllm.presentation.model_picker.ModelPickerScreen
+import com.jafforge.pocketllm.presentation.settings.SettingsScreen
 
 @Composable
 fun PocketLLMNavigation(
@@ -32,13 +33,35 @@ fun PocketLLMNavigation(
                     navController.navigate(Screen.ModelPicker.route) {
                         popUpTo(Screen.Chat.route) { inclusive = true }
                     }
+                },
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings.route)
+                }
+            )
+        }
+        
+        composable(Screen.Settings.route) {
+            SettingsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }
     }
 }
 
-sealed class Screen(val route: String) {
-    object ModelPicker : Screen("model_picker")
-    object Chat : Screen("chat")
+sealed interface Screen {
+    val route: String
+    
+    data object ModelPicker : Screen {
+        override val route = "model_picker"
+    }
+    
+    data object Chat : Screen {
+        override val route = "chat"
+    }
+    
+    data object Settings : Screen {
+        override val route = "settings"
+    }
 }

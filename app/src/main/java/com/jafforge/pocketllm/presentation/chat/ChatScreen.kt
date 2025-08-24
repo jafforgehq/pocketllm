@@ -8,7 +8,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,15 +17,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jafforge.pocketllm.domain.model.ChatMessage
+import com.jafforge.pocketllm.presentation.chat.components.GenerationStatsCard
+import com.jafforge.pocketllm.presentation.chat.components.ThinkingIndicator
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
     onNavigateToModelPicker: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -54,7 +59,7 @@ fun ChatScreen(
             ) {
                 CircularProgressIndicator()
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Initializing model...")
+                Text("Getting ready...")
             }
         }
         return
@@ -85,6 +90,16 @@ fun ChatScreen(
                                 onClick = {
                                     viewModel.onAction(ChatAction.ChangeModel)
                                     showMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Settings") },
+                                onClick = {
+                                    onNavigateToSettings()
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Settings, contentDescription = null)
                                 }
                             )
                         }
@@ -139,7 +154,7 @@ fun ChatScreen(
                     OutlinedTextField(
                         value = messageText,
                         onValueChange = { messageText = it },
-                        placeholder = { Text("Type your message...") },
+                        placeholder = { Text("What's on your mind?") },
                         modifier = Modifier.weight(1f),
                         maxLines = 4,
                         enabled = !uiState.isGenerating
@@ -165,7 +180,7 @@ fun ChatScreen(
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Icon(Icons.Default.Send, contentDescription = "Send")
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
                         }
                     }
                 }
@@ -201,7 +216,7 @@ private fun MessageBubble(
                 modifier = Modifier.padding(12.dp)
             ) {
                 Text(
-                    text = if (message.isUser) "You" else "AI",
+                    text = if (message.isUser) "You" else "Assistant",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (message.isUser) 
@@ -212,26 +227,70 @@ private fun MessageBubble(
                 
                 Spacer(modifier = Modifier.height(4.dp))
                 
-                Text(
-                    text = message.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (message.isUser) 
-                        MaterialTheme.colorScheme.onPrimary
-                    else 
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // Thinking indicator for AI messages
+                if (message.isThinking && message.thinkingState != null) {
+                    ThinkingIndicator(
+                        thinkingState = message.thinkingState,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                
+                // Message content
+                if (message.content.isNotBlank()) {
+                    Text(
+                        text = message.content,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (message.isUser) 
+                            MaterialTheme.colorScheme.onPrimary
+                        else 
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    
+                    // Show typing indicator for incomplete AI messages (streaming)
+                    if (!message.isUser && !message.isComplete && !message.isThinking) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        TypingIndicator()
+                    }
+                }
                 
                 Spacer(modifier = Modifier.height(4.dp))
                 
                 Text(
-                    text = message.getFormattedTime(),
+                    text = message.formattedTime,
                     style = MaterialTheme.typography.labelSmall,
                     color = if (message.isUser) 
                         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
                     else 
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
+                
+                // Generation stats for completed AI messages
+                if (message.hasStats && message.generationStats != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    GenerationStatsCard(
+                        stats = message.generationStats
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TypingIndicator() {
+    var dotCount by remember { mutableIntStateOf(1) }
+    
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(500)
+            dotCount = (dotCount % 3) + 1
+        }
+    }
+    
+    Text(
+        text = "•".repeat(dotCount),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+    )
 }
