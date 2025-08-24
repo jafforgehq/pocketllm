@@ -1,0 +1,53 @@
+package com.jafforge.pocketllm.di
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.jafforge.pocketllm.data.repository.ChatRepositoryImpl
+import com.jafforge.pocketllm.data.repository.DeviceRepositoryImpl
+import com.jafforge.pocketllm.data.repository.ModelRepositoryImpl
+import com.jafforge.pocketllm.domain.repository.ChatRepository
+import com.jafforge.pocketllm.domain.repository.DeviceRepository
+import com.jafforge.pocketllm.domain.repository.ModelRepository
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+    
+    @Provides
+    @Singleton
+    fun provideSharedPreferences(
+        @ApplicationContext context: Context
+    ): SharedPreferences {
+        return context.getSharedPreferences("pocket_llm_prefs", Context.MODE_PRIVATE)
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+    
+    @Binds
+    @Singleton
+    abstract fun bindModelRepository(
+        modelRepositoryImpl: ModelRepositoryImpl
+    ): ModelRepository
+    
+    @Binds
+    @Singleton
+    abstract fun bindChatRepository(
+        chatRepositoryImpl: ChatRepositoryImpl
+    ): ChatRepository
+    
+    @Binds
+    @Singleton
+    abstract fun bindDeviceRepository(
+        deviceRepositoryImpl: DeviceRepositoryImpl
+    ): DeviceRepository
+}
