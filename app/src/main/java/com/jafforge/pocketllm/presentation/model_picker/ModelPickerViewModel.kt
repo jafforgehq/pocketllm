@@ -24,6 +24,8 @@ class ModelPickerViewModel @Inject constructor(
 
     private val _uiEvent = MutableSharedFlow<ModelPickerUiEvent>()
     val uiEvent: SharedFlow<ModelPickerUiEvent> = _uiEvent.asSharedFlow()
+    
+    private var isSelectingModel = false
 
     init {
         loadModels()
@@ -82,12 +84,22 @@ class ModelPickerViewModel @Inject constructor(
     }
 
     private fun selectModel(modelType: ModelType) {
+        if (isSelectingModel) {
+            return // Ignore multiple rapid taps
+        }
+        
         viewModelScope.launch {
             try {
+                isSelectingModel = true
+                _uiState.update { it.copy(isSelectingModel = true) }
+                
                 modelRepository.selectModel(modelType)
                 _uiEvent.emit(ModelPickerUiEvent.NavigateToChat)
             } catch (e: Exception) {
                 _uiEvent.emit(ModelPickerUiEvent.ShowError("Failed to select model: ${e.message}"))
+            } finally {
+                isSelectingModel = false
+                _uiState.update { it.copy(isSelectingModel = false) }
             }
         }
     }
@@ -143,7 +155,8 @@ class ModelPickerViewModel @Inject constructor(
 data class ModelPickerUiState(
     val models: List<ModelInfo> = emptyList(),
     val isLoading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val isSelectingModel: Boolean = false
 )
 
 sealed class ModelPickerAction {

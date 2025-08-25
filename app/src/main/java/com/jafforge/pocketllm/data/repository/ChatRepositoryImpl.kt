@@ -4,12 +4,15 @@ import android.content.Context
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
 import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import com.jafforge.pocketllm.domain.model.ModelType
+import com.jafforge.pocketllm.domain.model.PromptFormat
 import com.jafforge.pocketllm.domain.repository.ChatRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,67 +27,84 @@ class ChatRepositoryImpl @Inject constructor(
     private var isInitializing = false
     private var currentModelType: ModelType? = null
     private var currentTemperature: Float = 0.7f
+    private val initializationMutex = Mutex()
 
     override suspend fun initializeModel(modelType: ModelType): Boolean {
         return initializeModelWithTemperature(modelType, currentTemperature)
     }
 
     private suspend fun initializeModelWithTemperature(modelType: ModelType, temperature: Float): Boolean {
-        return try {
-            if (isInitializing) return false
-            
-            isInitializing = true
-            currentModelType = modelType
-            currentTemperature = temperature
-            
-            val modelsDir = File(context.filesDir, "models")
-            val modelFile = File(modelsDir, modelType.fileName)
-            
-            if (!modelFile.exists()) {
+        return initializationMutex.withLock {
+            try {
+                if (isInitializing) return false
+                
+                isInitializing = true
+                currentModelType = modelType
+                currentTemperature = temperature
+                
+                val modelsDir = File(context.filesDir, "models")
+                val modelFile = File(modelsDir, modelType.fileName)
+                
+                if (!modelFile.exists()) {
+                    isInitializing = false
+                    return false
+                }
+                
+                try {
+                    currentSession?.close()
+                } catch (e: Exception) {
+                }
+                currentSession = null
+                
+                try {
+                    llmInference?.close()
+                } catch (e: Exception) {
+                }
+                llmInference = null
+                llmInference = LlmInference.createFromOptions(
+                    context,
+                    LlmInference.LlmInferenceOptions.builder()
+                        .setModelPath(modelFile.absolutePath)
+                        .setMaxTokens(1024)
+                        .build()
+                )
+                
+                createNewSession(temperature)
+                
                 isInitializing = false
-                return false
+                true
+            } catch (e: Exception) {
+                isInitializing = false
+                false
             }
-            
-            // Close existing resources
-            currentSession?.close()
-            llmInference?.close()
-            
-            // Create base LlmInference (without temperature - handled by session)
-            llmInference = LlmInference.createFromOptions(
-                context,
-                LlmInference.LlmInferenceOptions.builder()
-                    .setModelPath(modelFile.absolutePath)
-                    .setMaxTokens(1024)
-                    .build()
-            )
-            
-            // Create session with temperature control
-            createNewSession(temperature)
-            
-            isInitializing = false
-            true
-        } catch (e: Exception) {
-            isInitializing = false
-            e.printStackTrace()
-            false
         }
     }
     
     private fun createNewSession(temperature: Float) {
         val inference = llmInference ?: return
         
-        currentSession?.close()
-        currentSession = LlmInferenceSession.createFromOptions(
-            inference,
-            LlmInferenceSession.LlmInferenceSessionOptions.builder()
+        try {
+            currentSession?.let { session ->
+                try {
+                    session.close()
+                } catch (e: Exception) {
+                }
+            }
+            currentSession = null
+            val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
                 .setTemperature(temperature)
+                .setTopK(40)  // Select from top 40 possible next tokens
+                .setTopP(0.95f)  // Consider most probable tokens up to 95%
                 .build()
-        )
-        currentTemperature = temperature
+                
+            currentSession = LlmInferenceSession.createFromOptions(inference, sessionOptions)
+            currentTemperature = temperature
+        } catch (e: Exception) {
+            currentSession = null
+        }
     }
 
     override suspend fun generateResponse(prompt: String, temperature: Float): Flow<String> = flow {
-        // Check if temperature has changed - if so, create new session
         if (temperature != currentTemperature) {
             createNewSession(temperature)
         }
@@ -92,23 +112,91 @@ class ChatRepositoryImpl @Inject constructor(
         val session = currentSession ?: throw IllegalStateException("Session not initialized")
         
         try {
-            // Add the prompt to the session and generate response
-            session.addQueryChunk(prompt)
-            val response = session.generateResponse()
-            emit(response)
+            val formattedPrompt = formatPromptForModel(prompt)
+            session.addQueryChunk(formattedPrompt)
+            
+            val rawResponse = session.generateResponse()
+            val cleanedResponse = cleanResponse(rawResponse)
+            
+            if (cleanedResponse.isBlank()) {
+                val fallbackResponse = rawResponse.takeIf { it.isNotBlank() } ?: "I apologize, but I couldn't generate a proper response."
+                emit(fallbackResponse)
+            } else {
+                emit(cleanedResponse)
+            }
         } catch (e: Exception) {
             throw e
         }
     }.flowOn(Dispatchers.IO)
+    
+    private fun formatPromptForModel(prompt: String): String {
+        val model = currentModelType ?: return prompt
+        return when (model.promptFormat) {
+            PromptFormat.GEMMA -> {
+                "<start_of_turn>user\n$prompt<end_of_turn>\n<start_of_turn>model\n"
+            }
+            PromptFormat.LLAMA -> {
+                "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\n$prompt<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+            }
+            PromptFormat.MISTRAL -> {
+                "[INST] $prompt [/INST]"
+            }
+            PromptFormat.DIRECT -> {
+                prompt
+            }
+        }
+    }
+    
+    private fun cleanResponse(response: String): String {
+        val model = currentModelType ?: return response.trim()
+        
+        var cleaned = response
+        
+        when (model.promptFormat) {
+            PromptFormat.GEMMA -> {
+                cleaned = cleaned
+                    .replace("<end_of_turn>", "")
+                    .replace("<start_of_turn>model\n", "")
+                    .replace("<start_of_turn>model", "")
+            }
+            PromptFormat.LLAMA -> {
+                cleaned = cleaned
+                    .replace("<|eot_id|>", "")
+                    .replace("<|end_of_text|>", "")
+                    .replace(Regex("<\\|start_header_id\\|>.*?<\\|end_header_id\\|>"), "")
+            }
+            PromptFormat.MISTRAL -> {
+                cleaned = cleaned
+                    .replace("[/INST]", "")
+                    .replace(Regex("\\[INST\\].*?\\[/INST\\]"), "")
+            }
+            PromptFormat.DIRECT -> {
+            }
+        }
+        
+        return cleaned
+            .trim()
+            .replace(Regex("\\s+"), " ")
+    }
+    
 
     override suspend fun isModelInitialized(): Boolean {
         return llmInference != null && currentSession != null && !isInitializing
     }
 
     override fun cleanup() {
-        currentSession?.close()
+        try {
+            currentSession?.close()
+        } catch (e: Exception) {
+        }
         currentSession = null
-        llmInference?.close()
+        
+        try {
+            llmInference?.close()
+        } catch (e: Exception) {
+        }
         llmInference = null
+        
+        isInitializing = false
     }
 }

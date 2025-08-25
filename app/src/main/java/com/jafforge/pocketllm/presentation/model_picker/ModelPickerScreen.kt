@@ -66,7 +66,8 @@ fun ModelPickerScreen(
                     items(uiState.models) { model ->
                         ModelCard(
                             modelInfo = model,
-                            onAction = viewModel::onAction
+                            onAction = viewModel::onAction,
+                            isSelectingModel = uiState.isSelectingModel
                         )
                     }
                 }
@@ -79,7 +80,8 @@ fun ModelPickerScreen(
 @Composable
 private fun ModelCard(
     modelInfo: ModelInfo,
-    onAction: (ModelPickerAction) -> Unit
+    onAction: (ModelPickerAction) -> Unit,
+    isSelectingModel: Boolean = false
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -160,9 +162,10 @@ private fun ModelCard(
                     }
                     modelInfo.isDownloaded -> {
                         Button(
-                            onClick = { onAction(ModelPickerAction.SelectModel(modelInfo.type)) }
+                            onClick = { onAction(ModelPickerAction.SelectModel(modelInfo.type)) },
+                            enabled = !isSelectingModel
                         ) {
-                            Text("Use Model")
+                            Text(if (isSelectingModel) "Selecting..." else "Use Model")
                         }
                         OutlinedButton(
                             onClick = { onAction(ModelPickerAction.DeleteModel(modelInfo.type)) }
