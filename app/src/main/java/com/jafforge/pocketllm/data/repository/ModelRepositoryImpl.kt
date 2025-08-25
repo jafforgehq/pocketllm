@@ -11,6 +11,7 @@ import android.os.Environment
 import com.jafforge.pocketllm.domain.model.ModelInfo
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ModelRepository
+import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -24,7 +25,8 @@ import javax.inject.Singleton
 @Singleton
 class ModelRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val sharedPreferences: SharedPreferences
+    private val sharedPreferences: SharedPreferences,
+    private val settingsRepository: SettingsRepository
 ) : ModelRepository {
 
     private val modelsDir = File(context.filesDir, "models")
@@ -208,6 +210,9 @@ class ModelRepositoryImpl @Inject constructor(
         sharedPreferences.edit()
             .putString(KEY_SELECTED_MODEL, modelType.name)
             .apply()
+        
+        // Also update the settings repository so it shows in statistics
+        settingsRepository.updateCurrentModel(modelType.displayName)
     }
 
     override suspend fun getSelectedModel(): ModelType? {

@@ -122,11 +122,15 @@ class ChatViewModel @Inject constructor(
                         // Record response time in settings
                         settingsRepository.recordResponseTime(responseTime)
                         
+                        // Record token usage in settings
+                        val estimatedTokens = estimateTokens(fullResponse)
+                        settingsRepository.incrementTokensUsed(estimatedTokens)
+                        
                         // Create generation stats
                         val stats = GenerationStats(
                             responseTimeMs = responseTime,
                             temperature = currentTemp,
-                            estimatedTokens = estimateTokens(fullResponse),
+                            estimatedTokens = estimatedTokens,
                             wordCount = fullResponse.split(" ").size,
                             characterCount = fullResponse.length,
                             messageNumber = messageCounter,
