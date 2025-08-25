@@ -84,6 +84,18 @@ class ModelRepositoryImpl @Inject constructor(
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
 
+            // Add authentication headers for licensed models
+            if (modelType.requiresLicense) {
+                val token = getHuggingFaceToken()
+                if (token != null) {
+                    request.addRequestHeader("Authorization", "Bearer $token")
+                } else {
+                    println("ERROR: HuggingFace token required for licensed model but not found")
+                    emit(-1)
+                    return@flow
+                }
+            }
+
             val downloadId = downloadManager.enqueue(request)
             println("Download enqueued with ID: $downloadId")
             emit(0)
@@ -249,7 +261,34 @@ class ModelRepositoryImpl @Inject constructor(
                 networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
+    override suspend fun isLicenseAccepted(modelType: ModelType): Boolean {
+        return sharedPreferences.getBoolean("license_accepted_${modelType.name}", false)
+    }
+
+    override suspend fun acceptLicense(modelType: ModelType) {
+        sharedPreferences.edit()
+            .putBoolean("license_accepted_${modelType.name}", true)
+            .apply()
+    }
+
+    override suspend fun setHuggingFaceToken(token: String) {
+        sharedPreferences.edit()
+            .putString(KEY_HUGGINGFACE_TOKEN, token)
+            .apply()
+    }
+
+    override suspend fun getHuggingFaceToken(): String? {
+        return sharedPreferences.getString(KEY_HUGGINGFACE_TOKEN, null)
+    }
+
+    override suspend fun clearHuggingFaceToken() {
+        sharedPreferences.edit()
+            .remove(KEY_HUGGINGFACE_TOKEN)
+            .apply()
+    }
+
     companion object {
         private const val KEY_SELECTED_MODEL = "selected_model"
+        private const val KEY_HUGGINGFACE_TOKEN = "huggingface_token"
     }
 }

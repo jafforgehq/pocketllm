@@ -22,6 +22,10 @@ class SettingsRepositoryImpl @Inject constructor(
     private object PreferencesKeys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val TEMPERATURE = floatPreferencesKey("temperature")
+        val POWER_USER_MODE = booleanPreferencesKey("power_user_mode")
+        val TOP_K = intPreferencesKey("top_k")
+        val TOP_P = floatPreferencesKey("top_p")
+        val MAX_TOKENS = intPreferencesKey("max_tokens")
         val CURRENT_MODEL = stringPreferencesKey("current_model")
         val TOTAL_TOKENS = intPreferencesKey("total_tokens")
         val RESPONSE_TIMES = stringPreferencesKey("response_times")
@@ -49,6 +53,54 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun updateTemperature(temperature: Float) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.TEMPERATURE] = temperature
+        }
+    }
+
+    override fun getPowerUserMode(): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.POWER_USER_MODE] ?: false
+        }
+    }
+
+    override suspend fun updatePowerUserMode(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.POWER_USER_MODE] = enabled
+        }
+    }
+
+    override fun getTopK(): Flow<Int> {
+        return context.dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.TOP_K] ?: 40
+        }
+    }
+
+    override suspend fun updateTopK(topK: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.TOP_K] = topK
+        }
+    }
+
+    override fun getTopP(): Flow<Float> {
+        return context.dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.TOP_P] ?: 0.95f
+        }
+    }
+
+    override suspend fun updateTopP(topP: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.TOP_P] = topP
+        }
+    }
+
+    override fun getMaxTokens(): Flow<Int> {
+        return context.dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.MAX_TOKENS] ?: 1024
+        }
+    }
+
+    override suspend fun updateMaxTokens(maxTokens: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.MAX_TOKENS] = maxTokens
         }
     }
 

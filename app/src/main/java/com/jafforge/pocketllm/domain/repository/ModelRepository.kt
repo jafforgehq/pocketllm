@@ -12,4 +12,9 @@ interface ModelRepository {
     suspend fun isModelDownloaded(modelType: ModelType): Boolean
     suspend fun deleteModel(modelType: ModelType): Boolean
     suspend fun getModelPath(modelType: ModelType): String?
+    suspend fun isLicenseAccepted(modelType: ModelType): Boolean
+    suspend fun acceptLicense(modelType: ModelType)
+    suspend fun setHuggingFaceToken(token: String)
+    suspend fun getHuggingFaceToken(): String?
+    suspend fun clearHuggingFaceToken()
 }

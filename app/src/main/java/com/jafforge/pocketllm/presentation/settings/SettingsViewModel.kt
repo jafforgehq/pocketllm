@@ -19,20 +19,36 @@ class SettingsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             combine(
-                settingsRepository.getThemeMode(),
-                settingsRepository.getTemperature(),
-                settingsRepository.getCurrentModel(),
-                settingsRepository.getTotalTokensUsed(),
-                settingsRepository.getAverageResponseTime()
-            ) { theme: ThemeMode, temp: Float, model: String, tokens: Int, responseTime: Int ->
+                combine(
+                    settingsRepository.getThemeMode(),
+                    settingsRepository.getTemperature(),
+                    settingsRepository.getPowerUserMode(),
+                    settingsRepository.getTopK(),
+                    settingsRepository.getTopP()
+                ) { theme, temp, powerUser, topK, topP ->
+                    SettingsBasic(theme, temp, powerUser, topK, topP)
+                },
+                combine(
+                    settingsRepository.getMaxTokens(),
+                    settingsRepository.getCurrentModel(),
+                    settingsRepository.getTotalTokensUsed(),
+                    settingsRepository.getAverageResponseTime()
+                ) { maxTokens, model, tokens, responseTime ->
+                    SettingsStats(maxTokens, model, tokens, responseTime)
+                }
+            ) { basic, stats ->
                 SettingsUiState(
-                    selectedTheme = theme,
-                    temperature = temp,
-                    currentModel = model,
-                    totalTokensUsed = tokens,
-                    averageResponseTime = responseTime
+                    selectedTheme = basic.theme,
+                    temperature = basic.temperature,
+                    powerUserMode = basic.powerUserMode,
+                    topK = basic.topK,
+                    topP = basic.topP,
+                    maxTokens = stats.maxTokens,
+                    currentModel = stats.currentModel,
+                    totalTokensUsed = stats.totalTokensUsed,
+                    averageResponseTime = stats.averageResponseTime
                 )
-            }.collect { newState: SettingsUiState ->
+            }.collect { newState ->
                 _uiState.value = newState
             }
         }
@@ -49,11 +65,62 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.updateTemperature(temperature)
         }
     }
+
+    fun updatePowerUserMode(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updatePowerUserMode(enabled)
+        }
+    }
+
+    fun updateTopK(topK: Int) {
+        viewModelScope.launch {
+            settingsRepository.updateTopK(topK)
+        }
+    }
+
+    fun updateTopP(topP: Float) {
+        viewModelScope.launch {
+            settingsRepository.updateTopP(topP)
+        }
+    }
+
+    fun updateMaxTokens(maxTokens: Int) {
+        viewModelScope.launch {
+            settingsRepository.updateMaxTokens(maxTokens)
+        }
+    }
+
+    fun resetAdvancedToDefaults() {
+        viewModelScope.launch {
+            settingsRepository.updateTopK(40)
+            settingsRepository.updateTopP(0.95f)
+            settingsRepository.updateMaxTokens(1024)
+        }
+    }
 }
+
+private data class SettingsBasic(
+    val theme: ThemeMode,
+    val temperature: Float,
+    val powerUserMode: Boolean,
+    val topK: Int,
+    val topP: Float
+)
+
+private data class SettingsStats(
+    val maxTokens: Int,
+    val currentModel: String,
+    val totalTokensUsed: Int,
+    val averageResponseTime: Int
+)
 
 data class SettingsUiState(
     val selectedTheme: ThemeMode = ThemeMode.SYSTEM,
     val temperature: Float = 0.7f,
+    val powerUserMode: Boolean = false,
+    val topK: Int = 40,
+    val topP: Float = 0.95f,
+    val maxTokens: Int = 1024,
     val currentModel: String = "",
     val totalTokensUsed: Int = 0,
     val averageResponseTime: Int = 0

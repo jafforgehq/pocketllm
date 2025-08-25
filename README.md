@@ -54,7 +54,7 @@ PocketLLM is built using modern Android development practices:
 ### First Time Setup
 
 1. **Launch the app** - PocketLLM will open to the model selection screen
-2. **Choose a model** - Currently supports Qwen2.5 3B Instruct (3GB download)
+2. **Choose a model** - Select from 4 available models, with automatic recommendations based on your device
 3. **Download** - The model will be downloaded and cached locally
 4. **Start chatting** - Once downloaded, you can start conversing with the AI
 
@@ -62,9 +62,12 @@ PocketLLM is built using modern Android development practices:
 
 | Model | Size | RAM Required | Description |
 |-------|------|-------------|-------------|
+| ⭐ Gemma 3N E2B Instruct | 3.0 GB | 4 GB | Latest Google model with optimized efficiency and quality (requires license) |
 | Qwen2.5 3B Instruct | 3.0 GB | 6 GB | High-quality conversational AI model optimized for mobile |
+| Gemma3 1B Instruct (Q8) | 1.0 GB | 3 GB | Balanced performance with 8-bit quantization |
+| Gemma3 1B Instruct (Q4) | 512 MB | 2 GB | Efficient 4-bit quantization for lower-end devices |
 
-*More models coming soon! The architecture supports easy addition of new models.*
+The app automatically recommends the best model based on your device's available RAM and prevents installation of models that require more memory than available. The **Gemma 3N E2B** model is recommended for most devices with 4GB+ RAM due to its superior efficiency.
 
 ## 📱 App Screens
 

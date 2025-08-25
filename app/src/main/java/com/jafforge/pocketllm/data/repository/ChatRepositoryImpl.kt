@@ -6,9 +6,11 @@ import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.model.PromptFormat
 import com.jafforge.pocketllm.domain.repository.ChatRepository
+import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
@@ -19,7 +21,8 @@ import javax.inject.Singleton
 
 @Singleton
 class ChatRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val settingsRepository: SettingsRepository
 ) : ChatRepository {
 
     private var llmInference: LlmInference? = null
@@ -61,15 +64,19 @@ class ChatRepositoryImpl @Inject constructor(
                 } catch (e: Exception) {
                 }
                 llmInference = null
+                
+                val maxTokens = settingsRepository.getMaxTokens().first()
                 llmInference = LlmInference.createFromOptions(
                     context,
                     LlmInference.LlmInferenceOptions.builder()
                         .setModelPath(modelFile.absolutePath)
-                        .setMaxTokens(1024)
+                        .setMaxTokens(maxTokens)
                         .build()
                 )
                 
-                createNewSession(temperature)
+                val topK = settingsRepository.getTopK().first()
+                val topP = settingsRepository.getTopP().first()
+                createNewSession(temperature, topK, topP)
                 
                 isInitializing = false
                 true
@@ -80,7 +87,7 @@ class ChatRepositoryImpl @Inject constructor(
         }
     }
     
-    private fun createNewSession(temperature: Float) {
+    private fun createNewSession(temperature: Float, topK: Int = 40, topP: Float = 0.95f) {
         val inference = llmInference ?: return
         
         try {
@@ -93,8 +100,8 @@ class ChatRepositoryImpl @Inject constructor(
             currentSession = null
             val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
                 .setTemperature(temperature)
-                .setTopK(40)  // Select from top 40 possible next tokens
-                .setTopP(0.95f)  // Consider most probable tokens up to 95%
+                .setTopK(topK)
+                .setTopP(topP)
                 .build()
                 
             currentSession = LlmInferenceSession.createFromOptions(inference, sessionOptions)
@@ -106,7 +113,9 @@ class ChatRepositoryImpl @Inject constructor(
 
     override suspend fun generateResponse(prompt: String, temperature: Float): Flow<String> = flow {
         if (temperature != currentTemperature) {
-            createNewSession(temperature)
+            val topK = settingsRepository.getTopK().first()
+            val topP = settingsRepository.getTopP().first()
+            createNewSession(temperature, topK, topP)
         }
         
         val session = currentSession ?: throw IllegalStateException("Session not initialized")

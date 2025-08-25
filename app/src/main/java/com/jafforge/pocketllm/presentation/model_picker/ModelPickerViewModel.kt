@@ -45,9 +45,15 @@ class ModelPickerViewModel @Inject constructor(
 
     fun onAction(action: ModelPickerAction) {
         when (action) {
-            is ModelPickerAction.DownloadModel -> downloadModel(action.modelType)
+            is ModelPickerAction.DownloadModel -> initiateDownload(action.modelType)
             is ModelPickerAction.SelectModel -> selectModel(action.modelType)
             is ModelPickerAction.DeleteModel -> deleteModel(action.modelType)
+            is ModelPickerAction.RequestLicenseAcceptance -> showLicenseDialog(action.modelType)
+            is ModelPickerAction.AcceptLicense -> acceptLicense(action.modelType)
+            is ModelPickerAction.DismissLicenseDialog -> dismissLicenseDialog()
+            is ModelPickerAction.RequestTokenInput -> showTokenDialog(action.modelType)
+            is ModelPickerAction.SaveToken -> saveTokenAndDownload(action.token, action.modelType)
+            is ModelPickerAction.DismissTokenDialog -> dismissTokenDialog()
         }
     }
 
@@ -150,19 +156,112 @@ class ModelPickerViewModel @Inject constructor(
             )
         }
     }
+    
+    private fun initiateDownload(modelType: ModelType) {
+        viewModelScope.launch {
+            if (modelType.requiresLicense) {
+                val isAccepted = modelRepository.isLicenseAccepted(modelType)
+                if (!isAccepted) {
+                    showLicenseDialog(modelType)
+                    return@launch
+                }
+            }
+            downloadModel(modelType)
+        }
+    }
+    
+    private fun showLicenseDialog(modelType: ModelType) {
+        _uiState.update { 
+            it.copy(
+                showLicenseDialog = true,
+                licenseDialogModel = modelType
+            ) 
+        }
+    }
+    
+    private fun acceptLicense(modelType: ModelType) {
+        viewModelScope.launch {
+            try {
+                modelRepository.acceptLicense(modelType)
+                dismissLicenseDialog()
+                
+                // Check if we have a token for licensed models
+                if (modelType.requiresLicense) {
+                    val token = modelRepository.getHuggingFaceToken()
+                    if (token.isNullOrBlank()) {
+                        showTokenDialog(modelType)
+                        return@launch
+                    }
+                }
+                
+                downloadModel(modelType)
+            } catch (e: Exception) {
+                _uiEvent.emit(ModelPickerUiEvent.ShowError("Failed to accept license: ${e.message}"))
+            }
+        }
+    }
+    
+    private fun dismissLicenseDialog() {
+        _uiState.update { 
+            it.copy(
+                showLicenseDialog = false,
+                licenseDialogModel = null
+            ) 
+        }
+    }
+    
+    private fun showTokenDialog(modelType: ModelType) {
+        _uiState.update { 
+            it.copy(
+                showTokenDialog = true,
+                tokenDialogModel = modelType
+            ) 
+        }
+    }
+    
+    private fun saveTokenAndDownload(token: String, modelType: ModelType) {
+        viewModelScope.launch {
+            try {
+                modelRepository.setHuggingFaceToken(token.trim())
+                dismissTokenDialog()
+                downloadModel(modelType)
+            } catch (e: Exception) {
+                _uiEvent.emit(ModelPickerUiEvent.ShowError("Failed to save token: ${e.message}"))
+            }
+        }
+    }
+    
+    private fun dismissTokenDialog() {
+        _uiState.update { 
+            it.copy(
+                showTokenDialog = false,
+                tokenDialogModel = null
+            ) 
+        }
+    }
 }
 
 data class ModelPickerUiState(
     val models: List<ModelInfo> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null,
-    val isSelectingModel: Boolean = false
+    val isSelectingModel: Boolean = false,
+    val showLicenseDialog: Boolean = false,
+    val licenseDialogModel: ModelType? = null,
+    val showTokenDialog: Boolean = false,
+    val tokenDialogModel: ModelType? = null
 )
 
 sealed class ModelPickerAction {
     data class DownloadModel(val modelType: ModelType) : ModelPickerAction()
     data class SelectModel(val modelType: ModelType) : ModelPickerAction()
     data class DeleteModel(val modelType: ModelType) : ModelPickerAction()
+    data class RequestLicenseAcceptance(val modelType: ModelType) : ModelPickerAction()
+    data class AcceptLicense(val modelType: ModelType) : ModelPickerAction()
+    object DismissLicenseDialog : ModelPickerAction()
+    data class RequestTokenInput(val modelType: ModelType) : ModelPickerAction()
+    data class SaveToken(val token: String, val modelType: ModelType) : ModelPickerAction()
+    object DismissTokenDialog : ModelPickerAction()
 }
 
 sealed class ModelPickerUiEvent {
