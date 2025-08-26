@@ -1,5 +1,8 @@
 package com.jafforge.pocketllm.domain.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class GenerationStats(
     val responseTimeMs: Long = 0L,
     val temperature: Float = 0.7f,
@@ -27,6 +30,7 @@ data class GenerationStats(
         get() = (System.currentTimeMillis() - sessionStartTime) / 60000
 }
 
+@Serializable
 enum class CreativityLevel(val displayName: String, val emoji: String) {
     LOW("Focused", "🎯"),
     MEDIUM("Balanced", "⚖️"),
@@ -34,6 +38,7 @@ enum class CreativityLevel(val displayName: String, val emoji: String) {
     MAXIMUM("Wild", "🌟")
 }
 
+@Serializable
 data class ThinkingState(
     val message: String,
     val emoji: String,

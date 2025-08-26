@@ -29,6 +29,7 @@ object AppModule {
     ): SharedPreferences {
         return context.getSharedPreferences("pocket_llm_prefs", Context.MODE_PRIVATE)
     }
+    
 }
 
 @Module
@@ -58,4 +59,5 @@ abstract class RepositoryModule {
     abstract fun bindSettingsRepository(
         settingsRepositoryImpl: SettingsRepositoryImpl
     ): SettingsRepository
+    
 }

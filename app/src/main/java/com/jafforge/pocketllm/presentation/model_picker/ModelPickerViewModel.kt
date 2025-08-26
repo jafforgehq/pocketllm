@@ -100,6 +100,7 @@ class ModelPickerViewModel @Inject constructor(
                 _uiState.update { it.copy(isSelectingModel = true) }
                 
                 modelRepository.selectModel(modelType)
+                loadModels() // Refresh to update selection state
                 _uiEvent.emit(ModelPickerUiEvent.NavigateToChat)
             } catch (e: Exception) {
                 _uiEvent.emit(ModelPickerUiEvent.ShowError("Failed to select model: ${e.message}"))

@@ -7,7 +7,8 @@ enum class ModelType(
     val fileSizeMB: Int,
     val minRamGB: Int,
     val promptFormat: PromptFormat = PromptFormat.DIRECT,
-    val requiresLicense: Boolean = false
+    val requiresLicense: Boolean = false,
+    val expectedSha256: String? = null // Expected SHA256 hash for integrity verification
 ) {
     GEMMA_3N_E2B_IT(
         "Gemma 3N E2B Instruct",

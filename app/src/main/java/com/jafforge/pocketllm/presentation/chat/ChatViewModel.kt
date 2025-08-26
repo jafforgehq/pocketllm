@@ -246,6 +246,7 @@ class ChatViewModel @Inject constructor(
             _uiEvent.emit(ChatUiEvent.NavigateToModelPicker)
         }
     }
+    
 }
 
 data class ChatUiState(

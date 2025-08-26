@@ -8,6 +8,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Environment
+import com.jafforge.pocketllm.data.util.DownloadError
+import com.jafforge.pocketllm.data.util.DownloadRetryManager
+import com.jafforge.pocketllm.data.util.FileIntegrityVerifier
+import com.jafforge.pocketllm.data.util.IntegrityResult
 import com.jafforge.pocketllm.domain.model.ModelInfo
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ModelRepository
@@ -31,6 +35,7 @@ class ModelRepositoryImpl @Inject constructor(
 
     private val modelsDir = File(context.filesDir, "models")
     private val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    private val retryManager = DownloadRetryManager(maxRetries = 3, baseDelayMs = 2000L)
 
     init {
         if (!modelsDir.exists()) {
@@ -58,14 +63,33 @@ class ModelRepositoryImpl @Inject constructor(
             return@flow
         }
         
-        println("Starting download for URL: ${modelType.downloadUrl}")
+        println("Starting download with retry logic for URL: ${modelType.downloadUrl}")
+        
+        val retryResult = retryManager.executeWithRetry { attempt ->
+            println("Download attempt $attempt for ${modelType.displayName}")
+            downloadModelAttempt(modelType, attempt)
+        }
+        
+        if (retryResult.isSuccess) {
+            // Success - emit progress updates from the successful download
+            retryResult.getOrNull()?.collect { progress ->
+                emit(progress)
+            }
+        } else {
+            println("All download attempts failed: ${retryResult.exceptionOrNull()?.message}")
+            emit(-1)
+        }
+    }.flowOn(Dispatchers.IO)
+    
+    private suspend fun downloadModelAttempt(modelType: ModelType, attempt: Int): Flow<Int> = flow {
+        println("Starting download attempt $attempt for URL: ${modelType.downloadUrl}")
         println("Internal files dir: ${context.filesDir}")
         
         // Use app's external files directory (doesn't require permissions)
         val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             ?: File(context.filesDir, "downloads").also { it.mkdirs() }
         
-        val tempFile = File(downloadDir, "${modelType.fileName}.tmp")
+        val tempFile = File(downloadDir, "${modelType.fileName}.tmp.attempt$attempt")
         val finalFile = getModelFile(modelType)
         
         println("Temp file: ${tempFile.absolutePath}")
@@ -79,7 +103,7 @@ class ModelRepositoryImpl @Inject constructor(
                 .setDestinationInExternalFilesDir(
                     context,
                     Environment.DIRECTORY_DOWNLOADS,
-                    "${modelType.fileName}.tmp"
+                    "${modelType.fileName}.tmp.attempt$attempt"
                 )
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
@@ -90,9 +114,7 @@ class ModelRepositoryImpl @Inject constructor(
                 if (token != null) {
                     request.addRequestHeader("Authorization", "Bearer $token")
                 } else {
-                    println("ERROR: HuggingFace token required for licensed model but not found")
-                    emit(-1)
-                    return@flow
+                    throw DownloadError.NetworkError("HuggingFace token required for licensed model but not found")
                 }
             }
 
@@ -134,7 +156,7 @@ class ModelRepositoryImpl @Inject constructor(
                             // Check the actual downloaded file location
                             val downloadedFiles = listOf(
                                 tempFile,
-                                File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "${modelType.fileName}.tmp"),
+                                File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "${modelType.fileName}.tmp.attempt$attempt"),
                                 File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), modelType.fileName)
                             )
                             
@@ -148,37 +170,42 @@ class ModelRepositoryImpl @Inject constructor(
                             }
                             
                             if (foundFile != null) {
-                                println("Moving file from ${foundFile.absolutePath} to ${finalFile.absolutePath}")
-                                foundFile.copyTo(finalFile, overwrite = true)
-                                foundFile.delete()
-                                println("File moved successfully. Final file size: ${finalFile.length()} bytes")
-                                emit(100)
+                                println("Verifying file integrity...")
+                                
+                                // Verify file integrity before moving
+                                val integrityResult = FileIntegrityVerifier.verifyFileIntegrity(
+                                    file = foundFile,
+                                    expectedSha256 = modelType.expectedSha256,
+                                    expectedSizeMB = modelType.fileSizeMB
+                                )
+                                
+                                if (integrityResult.isValid) {
+                                    println("File integrity verified successfully")
+                                    println("Moving file from ${foundFile.absolutePath} to ${finalFile.absolutePath}")
+                                    foundFile.copyTo(finalFile, overwrite = true)
+                                    foundFile.delete()
+                                    println("File moved successfully. Final file size: ${finalFile.length()} bytes")
+                                    emit(100)
+                                } else {
+                                    println("ERROR: File integrity verification failed: ${integrityResult.errorMessage}")
+                                    foundFile.delete() // Delete corrupted file
+                                    throw DownloadError.IntegrityError(integrityResult.errorMessage)
+                                }
                             } else {
                                 println("ERROR: No downloaded file found in any expected location!")
                                 downloadedFiles.forEach { file ->
                                     println("  Checked: ${file.absolutePath} - exists: ${file.exists()}, size: ${if (file.exists()) file.length() else "N/A"}")
                                 }
-                                emit(-1)
+                                throw DownloadError.FileSystemError("No downloaded file found in any expected location")
                             }
                             isDownloading = false
                         }
                         
                         DownloadManager.STATUS_FAILED -> {
                             cursor.close()
-                            val errorMsg = when (reason) {
-                                DownloadManager.ERROR_HTTP_DATA_ERROR -> "HTTP data error"
-                                DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "Unhandled HTTP code" 
-                                DownloadManager.ERROR_FILE_ERROR -> "File error"
-                                DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Insufficient space"
-                                DownloadManager.ERROR_CANNOT_RESUME -> "Cannot resume"
-                                DownloadManager.ERROR_DEVICE_NOT_FOUND -> "Device not found"
-                                DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "Too many redirects"
-                                DownloadManager.ERROR_UNKNOWN -> "Unknown error"
-                                else -> "Error code $reason"
-                            }
-                            println("Download failed: $errorMsg")
-                            emit(-1)
+                            println("Download failed with reason: $reason")
                             isDownloading = false
+                            throw DownloadError.fromDownloadManagerReason(reason)
                         }
                         
                         DownloadManager.STATUS_RUNNING -> {
@@ -204,17 +231,24 @@ class ModelRepositoryImpl @Inject constructor(
                 } else {
                     println("Download not found in DownloadManager (attempt $attempts)")
                     // Don't immediately fail - sometimes it takes a moment to appear
-                    if (attempts > 5) {
-                        emit(-1)
-                        isDownloading = false
+                    if (attempts > 10) {
+                        throw DownloadError.UnknownError("Download not found in DownloadManager after $attempts attempts")
                     }
+                }
+                
+                // Timeout protection - if download takes too long, fail this attempt
+                if (attempts > 300) { // 5 minutes timeout
+                    throw DownloadError.UnknownError("Download timeout after 5 minutes")
                 }
             }
             
+        } catch (e: DownloadError) {
+            // Re-throw download errors for retry logic
+            throw e
         } catch (e: Exception) {
-            println("Download exception: ${e.message}")
+            println("Unexpected download exception: ${e.message}")
             e.printStackTrace()
-            emit(-1)
+            throw DownloadError.UnknownError("Unexpected error: ${e.message}")
         }
     }.flowOn(Dispatchers.IO)
 
@@ -235,7 +269,24 @@ class ModelRepositoryImpl @Inject constructor(
     }
 
     override suspend fun isModelDownloaded(modelType: ModelType): Boolean {
-        return getModelFile(modelType).exists()
+        val file = getModelFile(modelType)
+        if (!file.exists()) return false
+        
+        // Quick integrity check - if file exists but fails integrity, consider it not downloaded
+        val integrityResult = FileIntegrityVerifier.verifyFileIntegrity(
+            file = file,
+            expectedSha256 = modelType.expectedSha256,
+            expectedSizeMB = modelType.fileSizeMB
+        )
+        
+        if (!integrityResult.isValid) {
+            println("Model file exists but failed integrity check: ${integrityResult.errorMessage}")
+            // Optionally delete corrupted file
+            file.delete()
+            return false
+        }
+        
+        return true
     }
 
     override suspend fun deleteModel(modelType: ModelType): Boolean {

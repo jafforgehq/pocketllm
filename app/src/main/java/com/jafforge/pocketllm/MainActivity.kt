@@ -48,12 +48,7 @@ class MainActivity : ComponentActivity() {
                 var startDestination by remember { mutableStateOf<String?>(null) }
                 
                 LaunchedEffect(Unit) {
-                    val selectedModel = modelRepository.getSelectedModel()
-                    startDestination = when {
-                        selectedModel != null && modelRepository.isModelDownloaded(selectedModel) -> 
-                            Screen.Chat.route
-                        else -> Screen.ModelPicker.route
-                    }
+                    startDestination = Screen.Chat.route
                 }
                 
                 startDestination?.let { destination ->

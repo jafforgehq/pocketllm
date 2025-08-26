@@ -37,6 +37,7 @@ fun ChatScreen(
     var messageText by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
 
+    
     LaunchedEffect(viewModel.uiEvent) {
         viewModel.uiEvent.collect { event ->
             when (event) {
@@ -79,7 +80,7 @@ fun ChatScreen(
                             onDismissRequest = { showMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Clear Chat") },
+                                text = { Text("New Chat") },
                                 onClick = {
                                     viewModel.onAction(ChatAction.ClearChat)
                                     showMenu = false
@@ -114,6 +115,60 @@ fun ChatScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            // No model selected banner
+            if (!uiState.isModelReady && !uiState.isInitializing) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Settings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "No AI Model Selected",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        Text(
+                            text = "You need to download and select an AI model to start chatting.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        
+                        Spacer(modifier = Modifier.height(12.dp))
+                        
+                        Button(
+                            onClick = onNavigateToModelPicker,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Text("Choose Model")
+                        }
+                    }
+                }
+            }
+            
             // Messages
             val listState = rememberLazyListState()
             LaunchedEffect(uiState.messages.size) {
@@ -154,24 +209,33 @@ fun ChatScreen(
                     OutlinedTextField(
                         value = messageText,
                         onValueChange = { messageText = it },
-                        placeholder = { Text("What's on your mind?") },
+                        placeholder = { Text(
+                            if (uiState.isModelReady) "What's on your mind?" 
+                            else "Select a model to start chatting"
+                        ) },
                         modifier = Modifier.weight(1f),
                         maxLines = 4,
-                        enabled = !uiState.isGenerating
+                        enabled = uiState.isModelReady && !uiState.isGenerating
                     )
                     
                     Spacer(modifier = Modifier.width(8.dp))
                     
                     FloatingActionButton(
                         onClick = {
-                            if (messageText.isNotBlank()) {
+                            if (messageText.isNotBlank() && uiState.isModelReady) {
                                 viewModel.onAction(ChatAction.SendMessage(messageText))
                                 messageText = ""
                             }
                         },
                         modifier = Modifier.size(48.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = Color.White
+                        containerColor = if (uiState.isModelReady) 
+                            MaterialTheme.colorScheme.primary 
+                        else 
+                            MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (uiState.isModelReady) 
+                            Color.White 
+                        else 
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     ) {
                         if (uiState.isGenerating) {
                             CircularProgressIndicator(

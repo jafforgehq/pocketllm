@@ -12,16 +12,18 @@ class GetAvailableModelsUseCase @Inject constructor(
     private val modelRepository: ModelRepository,
     private val deviceRepository: DeviceRepository
 ) {
-    operator fun invoke(): Flow<List<ModelInfo>> {
+    suspend operator fun invoke(): Flow<List<ModelInfo>> {
         return combine(
             modelRepository.getAvailableModels(),
             flow { emit(deviceRepository.getDeviceCapability()) }
         ) { models, deviceCapability ->
             val recommendedModel = deviceCapability.getRecommendedModel()
+            val selectedModel = modelRepository.getSelectedModel()
             models.map { modelInfo ->
                 modelInfo.copy(
                     isRecommended = modelInfo.type == recommendedModel,
-                    canRun = deviceCapability.canRunModel(modelInfo.type)
+                    canRun = deviceCapability.canRunModel(modelInfo.type),
+                    isSelected = modelInfo.type == selectedModel
                 )
             }
         }

@@ -106,7 +106,7 @@ class ChatRepositoryImpl @Inject constructor(
                 
             currentSession = LlmInferenceSession.createFromOptions(inference, sessionOptions)
             currentTemperature = temperature
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             currentSession = null
         }
     }
