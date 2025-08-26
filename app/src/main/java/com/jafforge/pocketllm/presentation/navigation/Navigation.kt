@@ -8,6 +8,8 @@ import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import com.jafforge.pocketllm.presentation.chat.ChatScreen
 import com.jafforge.pocketllm.presentation.chat_history.ChatHistoryScreen
+import com.jafforge.pocketllm.presentation.education.EducationalHubScreen
+import com.jafforge.pocketllm.presentation.education.ModuleDetailScreen
 import com.jafforge.pocketllm.presentation.model_picker.ModelPickerScreen
 import com.jafforge.pocketllm.presentation.settings.SettingsScreen
 
@@ -46,12 +48,42 @@ fun PocketLLMNavigation(
                 },
                 onNavigateToChatHistory = {
                     navController.navigate(Screen.ChatHistory.route)
+                },
+                onNavigateToEducation = {
+                    navController.navigate(Screen.EducationalHub.route)
                 }
             )
         }
         
         composable(Screen.Settings.route) {
             SettingsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToEducation = {
+                    navController.navigate(Screen.EducationalHub.route)
+                }
+            )
+        }
+        
+        composable(Screen.EducationalHub.route) {
+            EducationalHubScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToModule = { moduleId ->
+                    navController.navigate(Screen.ModuleDetail.createRoute(moduleId))
+                }
+            )
+        }
+        
+        composable(
+            route = Screen.ModuleDetail.route,
+            arguments = listOf(navArgument("moduleId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val moduleId = backStackEntry.arguments?.getString("moduleId") ?: return@composable
+            ModuleDetailScreen(
+                moduleId = moduleId,
                 onNavigateBack = {
                     navController.popBackStack()
                 }
@@ -90,5 +122,14 @@ sealed interface Screen {
     
     data object ChatHistory : Screen {
         override val route = "chat_history"
+    }
+    
+    data object EducationalHub : Screen {
+        override val route = "educational_hub"
+    }
+    
+    data object ModuleDetail : Screen {
+        override val route = "module_detail/{moduleId}"
+        fun createRoute(moduleId: String) = "module_detail/$moduleId"
     }
 }

@@ -9,7 +9,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +35,7 @@ fun ChatScreen(
     onNavigateToModelPicker: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToChatHistory: () -> Unit,
+    onNavigateToEducation: () -> Unit,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,6 +90,9 @@ fun ChatScreen(
                                 onClick = {
                                     viewModel.onAction(ChatAction.ClearChat)
                                     showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Add, contentDescription = null)
                                 }
                             )
                             DropdownMenuItem(
@@ -93,6 +100,19 @@ fun ChatScreen(
                                 onClick = {
                                     viewModel.onAction(ChatAction.ChangeModel)
                                     showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Build, contentDescription = null)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Educational Hub") },
+                                onClick = {
+                                    onNavigateToEducation()
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Info, contentDescription = null)
                                 }
                             )
                             DropdownMenuItem(
@@ -102,7 +122,7 @@ fun ChatScreen(
                                     showMenu = false
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.List, contentDescription = null)
+                                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
                                 }
                             )
                             DropdownMenuItem(

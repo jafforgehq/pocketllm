@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToEducation: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -79,6 +81,14 @@ fun SettingsScreen(
                         onTopPChanged = viewModel::updateTopP,
                         onMaxTokensChanged = viewModel::updateMaxTokens,
                         onResetDefaults = viewModel::resetAdvancedToDefaults
+                    )
+                }
+            }
+            
+            item {
+                SettingsSection(title = "Learn") {
+                    EducationCard(
+                        onNavigateToEducation = onNavigateToEducation
                     )
                 }
             }
@@ -442,6 +452,51 @@ private fun AdvancedSettingsCard(
                 steps = 7, // 256, 512, 768, 1024, 1280, 1536, 1792, 2048
                 displayValue = maxTokens.toString(),
                 onValueChange = { onMaxTokensChanged(it.toInt()) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun EducationCard(
+    onNavigateToEducation: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onNavigateToEducation() },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Learn About AI",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Understand models, parameters, and best practices",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                Icons.Default.KeyboardArrowRight,
+                contentDescription = "Navigate to education",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
