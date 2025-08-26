@@ -3,8 +3,11 @@ package com.jafforge.pocketllm.presentation.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jafforge.pocketllm.domain.model.ChatMessage
+import com.jafforge.pocketllm.domain.model.ChatSession
 import com.jafforge.pocketllm.domain.model.GenerationStats
 import com.jafforge.pocketllm.domain.model.ThinkingState
+import com.jafforge.pocketllm.data.repository.SessionNavigationRepository
+import com.jafforge.pocketllm.domain.repository.ChatHistoryRepository
 import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import com.jafforge.pocketllm.domain.usecase.InitializeChatUseCase
 import com.jafforge.pocketllm.domain.usecase.SendMessageUseCase
@@ -18,7 +21,9 @@ import javax.inject.Inject
 class ChatViewModel @Inject constructor(
     private val initializeChatUseCase: InitializeChatUseCase,
     private val sendMessageUseCase: SendMessageUseCase,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val chatHistoryRepository: ChatHistoryRepository,
+    private val sessionNavigationRepository: SessionNavigationRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -30,6 +35,7 @@ class ChatViewModel @Inject constructor(
     private var sessionStartTime = System.currentTimeMillis()
     private var messageCounter = 0
     private var totalResponseTime = 0L
+    private var currentSession: ChatSession? = null
 
     init {
         initializeChat()
@@ -42,22 +48,21 @@ class ChatViewModel @Inject constructor(
             try {
                 val initialized = initializeChatUseCase()
                 if (initialized) {
-                    _uiState.update { 
-                        it.copy(
-                            isInitializing = false,
-                            isModelReady = true,
-                            messages = listOf(
-                                ChatMessage(
-                                    content = "Hey there! What would you like to chat about?",
-                                    isUser = false,
-                                    generationStats = GenerationStats(
-                                        messageNumber = ++messageCounter,
-                                        sessionStartTime = sessionStartTime,
-                                        totalSessionMessages = 1
-                                    )
-                                )
-                            )
-                        )
+                    // Check if there's a pending session ID to load
+                    val pendingSessionId = sessionNavigationRepository.consumePendingSessionId()
+                    
+                    if (pendingSessionId != null) {
+                        // Try to load the session from repository
+                        val session = chatHistoryRepository.getChatSession(pendingSessionId)
+                        if (session != null) {
+                            loadSessionInternal(session)
+                        } else {
+                            // Session not found (maybe deleted), show error and start new chat
+                            _uiEvent.emit(ChatUiEvent.ShowError("Chat not found. It may have been deleted."))
+                            startNewChat()
+                        }
+                    } else {
+                        startNewChat()
                     }
                 } else {
                     _uiState.update { it.copy(isInitializing = false) }
@@ -126,6 +131,9 @@ class ChatViewModel @Inject constructor(
                         val estimatedTokens = estimateTokens(fullResponse)
                         settingsRepository.incrementTokensUsed(estimatedTokens)
                         
+                        // Get current model name from settings
+                        val currentModelName = settingsRepository.getCurrentModel().first()
+                        
                         // Create generation stats
                         val stats = GenerationStats(
                             responseTimeMs = responseTime,
@@ -134,7 +142,7 @@ class ChatViewModel @Inject constructor(
                             wordCount = fullResponse.split(" ").size,
                             characterCount = fullResponse.length,
                             messageNumber = messageCounter,
-                            modelType = "MediaPipe LLM",
+                            modelType = currentModelName.ifBlank { "Unknown Model" },
                             sessionStartTime = sessionStartTime,
                             totalSessionMessages = _uiState.value.messages.count { !it.isUser },
                             averageResponseTime = totalResponseTime / messageCounter
@@ -142,6 +150,9 @@ class ChatViewModel @Inject constructor(
                         
                         // Simulate streaming with stats
                         simulateStreamingResponseWithStats(aiMessageId, fullResponse, stats)
+                        
+                        // Save session after message is complete
+                        saveCurrentSession()
                     }
             } catch (e: Exception) {
                 _uiState.update { 
@@ -219,31 +230,132 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun clearChat() {
-        // Reset session stats
-        sessionStartTime = System.currentTimeMillis()
-        messageCounter = 0
-        totalResponseTime = 0L
-        
-        _uiState.update { 
-            it.copy(
-                messages = listOf(
-                    ChatMessage(
-                        content = "Fresh start! What's next?",
-                        isUser = false,
-                        generationStats = GenerationStats(
-                            messageNumber = ++messageCounter,
-                            sessionStartTime = sessionStartTime,
-                            totalSessionMessages = 1
-                        )
-                    )
+        viewModelScope.launch {
+            // Save current session before clearing (if it has user messages)
+            if (_uiState.value.messages.any { it.isUser }) {
+                saveCurrentSession()
+            }
+            
+            // Reset session stats
+            sessionStartTime = System.currentTimeMillis()
+            messageCounter = 0
+            totalResponseTime = 0L
+            
+            // Create new session
+            createNewSession()
+            
+            // Get current model name from settings
+            val currentModelName = settingsRepository.getCurrentModel().first()
+            
+            val freshStartMessage = ChatMessage(
+                content = "Fresh start! What's next?",
+                isUser = false,
+                generationStats = GenerationStats(
+                    messageNumber = ++messageCounter,
+                    sessionStartTime = sessionStartTime,
+                    totalSessionMessages = 1,
+                    modelType = currentModelName.ifBlank { "Unknown Model" }
                 )
             )
+            
+            _uiState.update { 
+                it.copy(messages = listOf(freshStartMessage))
+            }
+            
+            // Don't save new session until user sends a message
         }
     }
 
     private fun changeModel() {
         viewModelScope.launch {
             _uiEvent.emit(ChatUiEvent.NavigateToModelPicker)
+        }
+    }
+    
+    private fun loadSessionInternal(session: ChatSession) {
+        // Save current session if it has user messages
+        if (_uiState.value.messages.any { it.isUser }) {
+            viewModelScope.launch { saveCurrentSession() }
+        }
+        
+        // Load the selected session
+        currentSession = session
+        
+        // Reset session stats for the loaded session
+        sessionStartTime = session.createdAt
+        messageCounter = session.messages.size
+        totalResponseTime = 0L // We don't track this across sessions
+        
+        // Update UI with loaded messages
+        _uiState.update { 
+            it.copy(
+                messages = session.messages,
+                isModelReady = true,
+                isGenerating = false,
+                isInitializing = false
+            )
+        }
+    }
+    
+    private suspend fun startNewChat() {
+        // Create new session
+        createNewSession()
+        
+        // Get current model name from settings
+        val currentModelName = settingsRepository.getCurrentModel().first()
+        
+        val initialMessage = ChatMessage(
+            content = "Hey there! What would you like to chat about?",
+            isUser = false,
+            generationStats = GenerationStats(
+                messageNumber = ++messageCounter,
+                sessionStartTime = sessionStartTime,
+                totalSessionMessages = 1,
+                modelType = currentModelName.ifBlank { "Unknown Model" }
+            )
+        )
+        
+        _uiState.update { 
+            it.copy(
+                isInitializing = false,
+                isModelReady = true,
+                messages = listOf(initialMessage)
+            )
+        }
+        
+        // Don't save initial session until user sends a message
+    }
+    
+    private suspend fun createNewSession() {
+        val currentModelName = settingsRepository.getCurrentModel().first()
+        currentSession = ChatSession(
+            title = "New Chat",
+            modelName = currentModelName.ifBlank { "Unknown Model" }
+        )
+    }
+    
+    private suspend fun saveCurrentSession() {
+        currentSession?.let { session ->
+            val currentMessages = _uiState.value.messages
+            // Only save if there are actual user messages
+            if (currentMessages.any { it.isUser }) {
+                val updatedSession = session.copy(
+                    messages = currentMessages,
+                    updatedAt = System.currentTimeMillis(),
+                    title = generateChatTitle(currentMessages)
+                )
+                chatHistoryRepository.updateChatSession(updatedSession)
+                currentSession = updatedSession
+            }
+        }
+    }
+    
+    private fun generateChatTitle(messages: List<ChatMessage>): String {
+        val firstUserMessage = messages.firstOrNull { it.isUser }?.content
+        return when {
+            firstUserMessage.isNullOrBlank() -> "New Chat"
+            firstUserMessage.length > 50 -> firstUserMessage.take(47) + "..."
+            else -> firstUserMessage
         }
     }
     

@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import com.jafforge.pocketllm.presentation.chat.ChatScreen
+import com.jafforge.pocketllm.presentation.chat_history.ChatHistoryScreen
 import com.jafforge.pocketllm.presentation.model_picker.ModelPickerScreen
 import com.jafforge.pocketllm.presentation.settings.SettingsScreen
 
@@ -42,6 +43,9 @@ fun PocketLLMNavigation(
                 },
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
+                },
+                onNavigateToChatHistory = {
+                    navController.navigate(Screen.ChatHistory.route)
                 }
             )
         }
@@ -50,6 +54,19 @@ fun PocketLLMNavigation(
             SettingsScreen(
                 onNavigateBack = {
                     navController.popBackStack()
+                }
+            )
+        }
+        
+        composable(Screen.ChatHistory.route) {
+            ChatHistoryScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToChat = {
+                    navController.navigate(Screen.Chat.route) {
+                        popUpTo(Screen.Chat.route) { inclusive = true }
+                    }
                 }
             )
         }
@@ -69,5 +86,9 @@ sealed interface Screen {
     
     data object Settings : Screen {
         override val route = "settings"
+    }
+    
+    data object ChatHistory : Screen {
+        override val route = "chat_history"
     }
 }

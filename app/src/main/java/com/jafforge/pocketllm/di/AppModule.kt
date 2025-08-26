@@ -2,10 +2,13 @@ package com.jafforge.pocketllm.di
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.jafforge.pocketllm.data.repository.ChatHistoryRepositoryImpl
 import com.jafforge.pocketllm.data.repository.ChatRepositoryImpl
 import com.jafforge.pocketllm.data.repository.DeviceRepositoryImpl
 import com.jafforge.pocketllm.data.repository.ModelRepositoryImpl
+import com.jafforge.pocketllm.data.repository.SessionNavigationRepository
 import com.jafforge.pocketllm.data.repository.SettingsRepositoryImpl
+import com.jafforge.pocketllm.domain.repository.ChatHistoryRepository
 import com.jafforge.pocketllm.domain.repository.ChatRepository
 import com.jafforge.pocketllm.domain.repository.DeviceRepository
 import com.jafforge.pocketllm.domain.repository.ModelRepository
@@ -59,5 +62,11 @@ abstract class RepositoryModule {
     abstract fun bindSettingsRepository(
         settingsRepositoryImpl: SettingsRepositoryImpl
     ): SettingsRepository
+    
+    @Binds
+    @Singleton
+    abstract fun bindChatHistoryRepository(
+        chatHistoryRepositoryImpl: ChatHistoryRepositoryImpl
+    ): ChatHistoryRepository
     
 }

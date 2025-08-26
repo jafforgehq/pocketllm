@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 fun ChatScreen(
     onNavigateToModelPicker: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToChatHistory: () -> Unit,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +93,16 @@ fun ChatScreen(
                                 onClick = {
                                     viewModel.onAction(ChatAction.ChangeModel)
                                     showMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Chat History") },
+                                onClick = {
+                                    onNavigateToChatHistory()
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.List, contentDescription = null)
                                 }
                             )
                             DropdownMenuItem(
@@ -198,13 +210,14 @@ fun ChatScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
-                )
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalAlignment = Alignment.Bottom
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
                         value = messageText,
@@ -215,36 +228,49 @@ fun ChatScreen(
                         ) },
                         modifier = Modifier.weight(1f),
                         maxLines = 4,
-                        enabled = uiState.isModelReady && !uiState.isGenerating
+                        enabled = uiState.isModelReady && !uiState.isGenerating,
+                        shape = RoundedCornerShape(24.dp)
                     )
                     
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     
-                    FloatingActionButton(
-                        onClick = {
-                            if (messageText.isNotBlank() && uiState.isModelReady) {
-                                viewModel.onAction(ChatAction.SendMessage(messageText))
-                                messageText = ""
-                            }
-                        },
-                        modifier = Modifier.size(48.dp),
-                        containerColor = if (uiState.isModelReady) 
-                            MaterialTheme.colorScheme.primary 
-                        else 
-                            MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (uiState.isModelReady) 
-                            Color.White 
-                        else 
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    Box(
+                        modifier = Modifier.size(56.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (uiState.isGenerating) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp
+                        FloatingActionButton(
+                            onClick = {
+                                if (messageText.isNotBlank() && uiState.isModelReady) {
+                                    viewModel.onAction(ChatAction.SendMessage(messageText))
+                                    messageText = ""
+                                }
+                            },
+                            modifier = Modifier.size(48.dp),
+                            containerColor = if (uiState.isModelReady && messageText.isNotBlank()) 
+                                MaterialTheme.colorScheme.primary 
+                            else 
+                                MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (uiState.isModelReady && messageText.isNotBlank()) 
+                                MaterialTheme.colorScheme.onPrimary
+                            else 
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            elevation = FloatingActionButtonDefaults.elevation(
+                                defaultElevation = if (uiState.isModelReady && messageText.isNotBlank()) 6.dp else 2.dp
                             )
-                        } else {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+                        ) {
+                            if (uiState.isGenerating) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.Send, 
+                                    contentDescription = "Send",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -258,38 +284,41 @@ private fun MessageBubble(
     message: ChatMessage
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
     ) {
         Card(
-            modifier = Modifier.widthIn(max = 280.dp),
+            modifier = Modifier.widthIn(max = 300.dp),
             shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (message.isUser) 16.dp else 4.dp,
-                bottomEnd = if (message.isUser) 4.dp else 16.dp
+                topStart = 20.dp,
+                topEnd = 20.dp,
+                bottomStart = if (message.isUser) 20.dp else 6.dp,
+                bottomEnd = if (message.isUser) 6.dp else 20.dp
             ),
             colors = CardDefaults.cardColors(
                 containerColor = if (message.isUser) 
                     MaterialTheme.colorScheme.primary 
                 else 
                     MaterialTheme.colorScheme.surfaceVariant
-            )
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
-                modifier = Modifier.padding(12.dp)
+                modifier = Modifier.padding(14.dp)
             ) {
                 Text(
                     text = if (message.isUser) "You" else "Assistant",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (message.isUser) 
-                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
                     else 
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
                 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 
                 // Thinking indicator for AI messages
                 if (message.isThinking && message.thinkingState != null) {
@@ -297,14 +326,16 @@ private fun MessageBubble(
                         thinkingState = message.thinkingState,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
                 
                 // Message content
                 if (message.content.isNotBlank()) {
                     Text(
                         text = message.content,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * 1.2
+                        ),
                         color = if (message.isUser) 
                             MaterialTheme.colorScheme.onPrimary
                         else 
@@ -313,12 +344,12 @@ private fun MessageBubble(
                     
                     // Show typing indicator for incomplete AI messages (streaming)
                     if (!message.isUser && !message.isComplete && !message.isThinking) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         TypingIndicator()
                     }
                 }
                 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 
                 Text(
                     text = message.formattedTime,
@@ -331,7 +362,7 @@ private fun MessageBubble(
                 
                 // Generation stats for completed AI messages
                 if (message.hasStats && message.generationStats != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     GenerationStatsCard(
                         stats = message.generationStats
                     )

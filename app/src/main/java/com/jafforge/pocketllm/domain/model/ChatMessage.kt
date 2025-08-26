@@ -1,10 +1,12 @@
 package com.jafforge.pocketllm.domain.model
 
+import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
+@Serializable
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val content: String,
