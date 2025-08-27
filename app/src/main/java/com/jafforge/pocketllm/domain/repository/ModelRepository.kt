@@ -17,4 +17,9 @@ interface ModelRepository {
     suspend fun setHuggingFaceToken(token: String)
     suspend fun getHuggingFaceToken(): String?
     suspend fun clearHuggingFaceToken()
+    
+    // Download control methods
+    suspend fun pauseDownload()
+    suspend fun resumeDownload()
+    suspend fun cancelDownload()
 }

@@ -1,17 +1,11 @@
 package com.jafforge.pocketllm.data.repository
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.SharedPreferences
-import android.database.Cursor
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.Uri
-import android.os.Environment
-import com.jafforge.pocketllm.data.util.DownloadError
-import com.jafforge.pocketllm.data.util.DownloadRetryManager
+import com.jafforge.pocketllm.data.manager.WorkManagerDownloadManager
 import com.jafforge.pocketllm.data.util.FileIntegrityVerifier
-import com.jafforge.pocketllm.data.util.IntegrityResult
 import com.jafforge.pocketllm.domain.model.ModelInfo
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ModelRepository
@@ -30,12 +24,11 @@ import javax.inject.Singleton
 class ModelRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sharedPreferences: SharedPreferences,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val workManagerDownloadManager: WorkManagerDownloadManager
 ) : ModelRepository {
 
     private val modelsDir = File(context.filesDir, "models")
-    private val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    private val retryManager = DownloadRetryManager(maxRetries = 3, baseDelayMs = 2000L)
 
     init {
         if (!modelsDir.exists()) {
@@ -63,194 +56,68 @@ class ModelRepositoryImpl @Inject constructor(
             return@flow
         }
         
-        println("Starting download with retry logic for URL: ${modelType.downloadUrl}")
+        println("Starting download using WorkManager for: ${modelType.downloadUrl}")
         
-        val retryResult = retryManager.executeWithRetry { attempt ->
-            println("Download attempt $attempt for ${modelType.displayName}")
-            downloadModelAttempt(modelType, attempt)
+        val authToken = if (modelType.requiresLicense) getHuggingFaceToken() else null
+        
+        if (modelType.requiresLicense && authToken == null) {
+            println("HuggingFace token required for licensed model but not found")
+            emit(-1)
+            return@flow
         }
         
-        if (retryResult.isSuccess) {
-            // Success - emit progress updates from the successful download
-            retryResult.getOrNull()?.collect { progress ->
-                emit(progress)
+        // Start download with WorkManager
+        workManagerDownloadManager.startDownload(modelType, authToken)
+        
+        // Monitor progress using WorkManager
+        workManagerDownloadManager.getDownloadProgress(modelType).collect { downloadProgress ->
+            when {
+                downloadProgress == null -> emit(0)
+                downloadProgress.error != null -> {
+                    println("Download error: ${downloadProgress.error}")
+                    emit(-1)
+                }
+                downloadProgress.isComplete -> emit(100)
+                downloadProgress.isPaused -> emit(-2) // -2 indicates paused
+                else -> emit(downloadProgress.progress)
             }
-        } else {
-            println("All download attempts failed: ${retryResult.exceptionOrNull()?.message}")
-            emit(-1)
         }
     }.flowOn(Dispatchers.IO)
     
-    private suspend fun downloadModelAttempt(modelType: ModelType, attempt: Int): Flow<Int> = flow {
-        println("Starting download attempt $attempt for URL: ${modelType.downloadUrl}")
-        println("Internal files dir: ${context.filesDir}")
-        
-        // Use app's external files directory (doesn't require permissions)
-        val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            ?: File(context.filesDir, "downloads").also { it.mkdirs() }
-        
-        val tempFile = File(downloadDir, "${modelType.fileName}.tmp.attempt$attempt")
-        val finalFile = getModelFile(modelType)
-        
-        println("Temp file: ${tempFile.absolutePath}")
-        println("Final file: ${finalFile.absolutePath}")
-        
-        try {
-            val request = DownloadManager.Request(Uri.parse(modelType.downloadUrl))
-                .setTitle("Downloading ${modelType.displayName}")
-                .setDescription("Downloading LLM model to app storage...")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationInExternalFilesDir(
-                    context,
-                    Environment.DIRECTORY_DOWNLOADS,
-                    "${modelType.fileName}.tmp.attempt$attempt"
-                )
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(false)
-
-            // Add authentication headers for licensed models
-            if (modelType.requiresLicense) {
-                val token = getHuggingFaceToken()
-                if (token != null) {
-                    request.addRequestHeader("Authorization", "Bearer $token")
-                } else {
-                    throw DownloadError.NetworkError("HuggingFace token required for licensed model but not found")
+    override suspend fun pauseDownload() {
+        // Get the currently downloading model and pause it
+        workManagerDownloadManager.getAllActiveDownloads().collect { downloads ->
+            downloads.forEach { download ->
+                if (!download.isComplete && download.error == null) {
+                    workManagerDownloadManager.pauseDownload(download.modelType)
                 }
             }
-
-            val downloadId = downloadManager.enqueue(request)
-            println("Download enqueued with ID: $downloadId")
-            emit(0)
-
-            // Monitor progress
-            var isDownloading = true
-            var lastProgress = 0
-            var attempts = 0
-            
-            while (isDownloading) {
-                delay(1000)
-                attempts++
-                
-                val query = DownloadManager.Query().setFilterById(downloadId)
-                val cursor = downloadManager.query(query)
-
-                if (cursor.moveToFirst()) {
-                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                    val reason = if (cursor.getColumnIndex(DownloadManager.COLUMN_REASON) >= 0) {
-                        cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                    } else 0
-                    
-                    val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                    
-                    println("Attempt $attempts - Status: $status, Reason: $reason, Downloaded: $downloaded, Total: $total")
-                    
-                    when (status) {
-                        DownloadManager.STATUS_SUCCESSFUL -> {
-                            cursor.close()
-                            println("Download completed successfully - checking file...")
-                            
-                            // Wait a moment for file system to sync
-                            delay(500)
-                            
-                            // Check the actual downloaded file location
-                            val downloadedFiles = listOf(
-                                tempFile,
-                                File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "${modelType.fileName}.tmp.attempt$attempt"),
-                                File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), modelType.fileName)
-                            )
-                            
-                            var foundFile: File? = null
-                            for (file in downloadedFiles) {
-                                if (file.exists() && file.length() > 0) {
-                                    foundFile = file
-                                    println("Found downloaded file: ${file.absolutePath} (${file.length()} bytes)")
-                                    break
-                                }
-                            }
-                            
-                            if (foundFile != null) {
-                                println("Verifying file integrity...")
-                                
-                                // Verify file integrity before moving
-                                val integrityResult = FileIntegrityVerifier.verifyFileIntegrity(
-                                    file = foundFile,
-                                    expectedSha256 = modelType.expectedSha256,
-                                    expectedSizeMB = modelType.fileSizeMB
-                                )
-                                
-                                if (integrityResult.isValid) {
-                                    println("File integrity verified successfully")
-                                    println("Moving file from ${foundFile.absolutePath} to ${finalFile.absolutePath}")
-                                    foundFile.copyTo(finalFile, overwrite = true)
-                                    foundFile.delete()
-                                    println("File moved successfully. Final file size: ${finalFile.length()} bytes")
-                                    emit(100)
-                                } else {
-                                    println("ERROR: File integrity verification failed: ${integrityResult.errorMessage}")
-                                    foundFile.delete() // Delete corrupted file
-                                    throw DownloadError.IntegrityError(integrityResult.errorMessage)
-                                }
-                            } else {
-                                println("ERROR: No downloaded file found in any expected location!")
-                                downloadedFiles.forEach { file ->
-                                    println("  Checked: ${file.absolutePath} - exists: ${file.exists()}, size: ${if (file.exists()) file.length() else "N/A"}")
-                                }
-                                throw DownloadError.FileSystemError("No downloaded file found in any expected location")
-                            }
-                            isDownloading = false
-                        }
-                        
-                        DownloadManager.STATUS_FAILED -> {
-                            cursor.close()
-                            println("Download failed with reason: $reason")
-                            isDownloading = false
-                            throw DownloadError.fromDownloadManagerReason(reason)
-                        }
-                        
-                        DownloadManager.STATUS_RUNNING -> {
-                            val progress = if (total > 0) ((downloaded * 100) / total).toInt() else 0
-                            
-                            if (progress != lastProgress && progress > 0) {
-                                println("Download progress: $progress% ($downloaded/$total bytes)")
-                                emit(progress)
-                                lastProgress = progress
-                            }
-                        }
-                        
-                        DownloadManager.STATUS_PENDING -> {
-                            println("Download pending...")
-                            if (lastProgress == 0) emit(0)
-                        }
-                        
-                        DownloadManager.STATUS_PAUSED -> {
-                            println("Download paused...")
-                        }
-                    }
-                    cursor.close()
-                } else {
-                    println("Download not found in DownloadManager (attempt $attempts)")
-                    // Don't immediately fail - sometimes it takes a moment to appear
-                    if (attempts > 10) {
-                        throw DownloadError.UnknownError("Download not found in DownloadManager after $attempts attempts")
-                    }
-                }
-                
-                // Timeout protection - if download takes too long, fail this attempt
-                if (attempts > 300) { // 5 minutes timeout
-                    throw DownloadError.UnknownError("Download timeout after 5 minutes")
-                }
-            }
-            
-        } catch (e: DownloadError) {
-            // Re-throw download errors for retry logic
-            throw e
-        } catch (e: Exception) {
-            println("Unexpected download exception: ${e.message}")
-            e.printStackTrace()
-            throw DownloadError.UnknownError("Unexpected error: ${e.message}")
         }
-    }.flowOn(Dispatchers.IO)
+    }
+    
+    override suspend fun resumeDownload() {
+        // Get the paused model and resume it
+        workManagerDownloadManager.getAllActiveDownloads().collect { downloads ->
+            downloads.forEach { download ->
+                if (download.isPaused) {
+                    val authToken = if (download.modelType.requiresLicense) getHuggingFaceToken() else null
+                    workManagerDownloadManager.resumeDownload(download.modelType, authToken)
+                }
+            }
+        }
+    }
+    
+    override suspend fun cancelDownload() {
+        // Cancel all active downloads
+        workManagerDownloadManager.getAllActiveDownloads().collect { downloads ->
+            downloads.forEach { download ->
+                if (!download.isComplete) {
+                    workManagerDownloadManager.cancelDownload(download.modelType)
+                }
+            }
+        }
+    }
+    
 
     override suspend fun selectModel(modelType: ModelType) {
         sharedPreferences.edit()
@@ -337,6 +204,7 @@ class ModelRepositoryImpl @Inject constructor(
             .remove(KEY_HUGGINGFACE_TOKEN)
             .apply()
     }
+
 
     companion object {
         private const val KEY_SELECTED_MODEL = "selected_model"

@@ -6,22 +6,37 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
+import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.presentation.chat.ChatScreen
 import com.jafforge.pocketllm.presentation.chat_history.ChatHistoryScreen
 import com.jafforge.pocketllm.presentation.education.EducationalHubScreen
 import com.jafforge.pocketllm.presentation.education.ModuleDetailScreen
 import com.jafforge.pocketllm.presentation.model_picker.ModelPickerScreen
+import com.jafforge.pocketllm.presentation.onboarding.OnboardingScreen
 import com.jafforge.pocketllm.presentation.settings.SettingsScreen
 
 @Composable
 fun PocketLLMNavigation(
     navController: NavHostController,
-    startDestination: String
+    startDestination: String,
+    onRequestNotificationPermission: (ModelType) -> Unit = {},
+    onRequestNotificationPermissionOnboarding: () -> Unit = {}
 ) {
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
+        composable(Screen.Onboarding.route) {
+            OnboardingScreen(
+                onComplete = {
+                    navController.navigate(Screen.ModelPicker.route) {
+                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                    }
+                },
+                onRequestNotificationPermission = onRequestNotificationPermissionOnboarding
+            )
+        }
+        
         composable(Screen.ModelPicker.route) {
             ModelPickerScreen(
                 onNavigateToChat = {
@@ -34,7 +49,8 @@ fun PocketLLMNavigation(
                 },
                 onNavigateBack = if (navController.previousBackStackEntry != null) {
                     { navController.popBackStack() }
-                } else null
+                } else null,
+                onRequestNotificationPermission = onRequestNotificationPermission
             )
         }
         
@@ -107,6 +123,10 @@ fun PocketLLMNavigation(
 
 sealed interface Screen {
     val route: String
+    
+    data object Onboarding : Screen {
+        override val route = "onboarding"
+    }
     
     data object ModelPicker : Screen {
         override val route = "model_picker"

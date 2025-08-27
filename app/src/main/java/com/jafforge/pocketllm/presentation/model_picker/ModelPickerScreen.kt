@@ -34,6 +34,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jafforge.pocketllm.domain.model.ModelInfo
 import com.jafforge.pocketllm.domain.model.ModelType
+import com.jafforge.pocketllm.presentation.permission.NotificationPermissionDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,6 +42,7 @@ fun ModelPickerScreen(
     onNavigateToChat: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
+    onRequestNotificationPermission: (ModelType) -> Unit = {},
     viewModel: ModelPickerViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,6 +57,9 @@ fun ModelPickerScreen(
                 }
                 is ModelPickerUiEvent.ShowSuccess -> {
                     snackbarHostState.showSnackbar(event.message)
+                }
+                is ModelPickerUiEvent.RequestNotificationPermission -> {
+                    onRequestNotificationPermission(event.modelType)
                 }
             }
         }
@@ -157,6 +162,17 @@ fun ModelPickerScreen(
                 modelType = modelType,
                 onSave = { token -> viewModel.onAction(ModelPickerAction.SaveToken(token, modelType)) },
                 onDismiss = { viewModel.onAction(ModelPickerAction.DismissTokenDialog) }
+            )
+        }
+    }
+    
+    // Notification Permission Dialog
+    uiState.notificationPermissionDialogModel?.let { modelType ->
+        if (uiState.showNotificationPermissionDialog) {
+            NotificationPermissionDialog(
+                onAllowClicked = { viewModel.onAction(ModelPickerAction.AllowNotificationPermission(modelType)) },
+                onDenyClicked = { viewModel.onAction(ModelPickerAction.DenyNotificationPermission(modelType)) },
+                onDismiss = { viewModel.onAction(ModelPickerAction.DismissNotificationPermissionDialog) }
             )
         }
     }

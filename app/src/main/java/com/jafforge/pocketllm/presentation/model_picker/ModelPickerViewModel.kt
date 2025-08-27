@@ -2,6 +2,9 @@ package com.jafforge.pocketllm.presentation.model_picker
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jafforge.pocketllm.data.permission.NotificationPermissionManager
+import com.jafforge.pocketllm.data.permission.NotificationPermissionResult
+import com.jafforge.pocketllm.data.permission.PermissionResultManager
 import com.jafforge.pocketllm.domain.model.ModelInfo
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ModelRepository
@@ -16,7 +19,9 @@ import javax.inject.Inject
 class ModelPickerViewModel @Inject constructor(
     private val getAvailableModelsUseCase: GetAvailableModelsUseCase,
     private val downloadModelUseCase: DownloadModelUseCase,
-    private val modelRepository: ModelRepository
+    private val modelRepository: ModelRepository,
+    private val notificationPermissionManager: NotificationPermissionManager,
+    private val permissionResultManager: PermissionResultManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ModelPickerUiState())
@@ -29,6 +34,7 @@ class ModelPickerViewModel @Inject constructor(
 
     init {
         loadModels()
+        observePermissionResults()
     }
 
     private fun loadModels() {
@@ -40,6 +46,14 @@ class ModelPickerViewModel @Inject constructor(
                 .collect { models ->
                     _uiState.update { it.copy(models = models, isLoading = false) }
                 }
+        }
+    }
+    
+    private fun observePermissionResults() {
+        viewModelScope.launch {
+            permissionResultManager.permissionResults.collect { event ->
+                handleNotificationPermissionResult(event.result, event.modelType)
+            }
         }
     }
 
@@ -54,6 +68,10 @@ class ModelPickerViewModel @Inject constructor(
             is ModelPickerAction.RequestTokenInput -> showTokenDialog(action.modelType)
             is ModelPickerAction.SaveToken -> saveTokenAndDownload(action.token, action.modelType)
             is ModelPickerAction.DismissTokenDialog -> dismissTokenDialog()
+            is ModelPickerAction.RequestNotificationPermission -> showNotificationPermissionDialog(action.modelType)
+            is ModelPickerAction.AllowNotificationPermission -> handleNotificationPermissionAllow(action.modelType)
+            is ModelPickerAction.DenyNotificationPermission -> handleNotificationPermissionDeny(action.modelType)
+            is ModelPickerAction.DismissNotificationPermissionDialog -> dismissNotificationPermissionDialog()
         }
     }
 
@@ -160,6 +178,13 @@ class ModelPickerViewModel @Inject constructor(
     
     private fun initiateDownload(modelType: ModelType) {
         viewModelScope.launch {
+            // Note: Notification permission is now requested during onboarding
+            // We can still show a dialog if user denied it during onboarding and wants to enable it now
+            if (!notificationPermissionManager.hasNotificationPermission()) {
+                // Show a less intrusive message but don't block the download
+                _uiEvent.emit(ModelPickerUiEvent.ShowError("Tip: Enable notifications in Settings to track download progress when app is minimized"))
+            }
+            
             if (modelType.requiresLicense) {
                 val isAccepted = modelRepository.isLicenseAccepted(modelType)
                 if (!isAccepted) {
@@ -240,6 +265,75 @@ class ModelPickerViewModel @Inject constructor(
             ) 
         }
     }
+    
+    private fun showNotificationPermissionDialog(modelType: ModelType) {
+        _uiState.update { 
+            it.copy(
+                showNotificationPermissionDialog = true,
+                notificationPermissionDialogModel = modelType
+            ) 
+        }
+    }
+    
+    private fun handleNotificationPermissionAllow(modelType: ModelType) {
+        dismissNotificationPermissionDialog()
+        viewModelScope.launch {
+            _uiEvent.emit(ModelPickerUiEvent.RequestNotificationPermission(modelType))
+        }
+    }
+    
+    private fun handleNotificationPermissionDeny(modelType: ModelType) {
+        dismissNotificationPermissionDialog()
+        viewModelScope.launch {
+            // Still allow download but warn user
+            _uiEvent.emit(ModelPickerUiEvent.ShowError("Without notifications, you won't see download progress when the app is in the background"))
+            // Proceed with download anyway
+            if (modelType.requiresLicense) {
+                val isAccepted = modelRepository.isLicenseAccepted(modelType)
+                if (!isAccepted) {
+                    showLicenseDialog(modelType)
+                    return@launch
+                }
+            }
+            downloadModel(modelType)
+        }
+    }
+    
+    private fun dismissNotificationPermissionDialog() {
+        _uiState.update { 
+            it.copy(
+                showNotificationPermissionDialog = false,
+                notificationPermissionDialogModel = null
+            ) 
+        }
+    }
+    
+    fun handleNotificationPermissionResult(result: NotificationPermissionResult, modelType: ModelType?) {
+        when (result) {
+            NotificationPermissionResult.GRANTED -> {
+                modelType?.let { 
+                    viewModelScope.launch {
+                        if (it.requiresLicense) {
+                            val isAccepted = modelRepository.isLicenseAccepted(it)
+                            if (!isAccepted) {
+                                showLicenseDialog(it)
+                                return@launch
+                            }
+                        }
+                        downloadModel(it)
+                    }
+                }
+            }
+            NotificationPermissionResult.DENIED -> {
+                modelType?.let { 
+                    handleNotificationPermissionDeny(it)
+                }
+            }
+            NotificationPermissionResult.NOT_REQUESTED -> {
+                // Do nothing
+            }
+        }
+    }
 }
 
 data class ModelPickerUiState(
@@ -250,7 +344,9 @@ data class ModelPickerUiState(
     val showLicenseDialog: Boolean = false,
     val licenseDialogModel: ModelType? = null,
     val showTokenDialog: Boolean = false,
-    val tokenDialogModel: ModelType? = null
+    val tokenDialogModel: ModelType? = null,
+    val showNotificationPermissionDialog: Boolean = false,
+    val notificationPermissionDialogModel: ModelType? = null
 )
 
 sealed class ModelPickerAction {
@@ -263,10 +359,15 @@ sealed class ModelPickerAction {
     data class RequestTokenInput(val modelType: ModelType) : ModelPickerAction()
     data class SaveToken(val token: String, val modelType: ModelType) : ModelPickerAction()
     object DismissTokenDialog : ModelPickerAction()
+    data class RequestNotificationPermission(val modelType: ModelType) : ModelPickerAction()
+    data class AllowNotificationPermission(val modelType: ModelType) : ModelPickerAction()
+    data class DenyNotificationPermission(val modelType: ModelType) : ModelPickerAction()
+    object DismissNotificationPermissionDialog : ModelPickerAction()
 }
 
 sealed class ModelPickerUiEvent {
     object NavigateToChat : ModelPickerUiEvent()
     data class ShowError(val message: String) : ModelPickerUiEvent()
     data class ShowSuccess(val message: String) : ModelPickerUiEvent()
+    data class RequestNotificationPermission(val modelType: ModelType) : ModelPickerUiEvent()
 }

@@ -59,7 +59,7 @@ class DownloadRetryManager(
  */
 sealed class DownloadError(message: String) : Exception(message) {
     class NetworkError(message: String) : DownloadError("Network error: $message")
-    class ServerError(code: Int, message: String) : DownloadError("Server error $code: $message")
+    class ServerError(val code: Int, message: String) : DownloadError("Server error $code: $message")
     class FileSystemError(message: String) : DownloadError("File system error: $message")
     class IntegrityError(message: String) : DownloadError("File integrity error: $message")
     class UnknownError(message: String) : DownloadError("Unknown error: $message")
