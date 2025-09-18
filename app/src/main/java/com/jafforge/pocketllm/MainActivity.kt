@@ -69,7 +69,13 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     onboardingRepository.isOnboardingCompleted().collect { isCompleted ->
-                        startDestination = if (isCompleted) Screen.ModelPicker.route else Screen.Onboarding.route
+                        if (!isCompleted) {
+                            startDestination = Screen.Onboarding.route
+                        } else {
+                            val selectedModel = modelRepository.getSelectedModel()
+                            val ready = selectedModel != null && modelRepository.isModelDownloaded(selectedModel)
+                            startDestination = if (ready) Screen.Chat.route else Screen.ModelPicker.route
+                        }
                     }
                 }
 

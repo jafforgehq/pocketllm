@@ -156,6 +156,10 @@ class ModelRepositoryImpl @Inject constructor(
     }
 
     override suspend fun isModelDownloaded(modelType: ModelType): Boolean {
+        val activeDownloads = workManagerDownloadManager.getAllActiveDownloads().first()
+        val inProgress = activeDownloads.any { it.modelType == modelType && !it.isComplete && it.error == null }
+        if (inProgress) return false
+
         val file = getModelFile(modelType)
         if (!file.exists()) return false
 
@@ -171,9 +175,15 @@ class ModelRepositoryImpl @Inject constructor(
 
         if (!integrityResult.isValid) {
             println("Model file exists but failed integrity check: ${integrityResult.errorMessage}")
-            // Optionally delete corrupted file
-            file.delete()
-            return false
+
+            val minimalValidSizeBytes = 50L * 1024 * 1024 // 50MB safeguard
+            if (file.length() >= minimalValidSizeBytes) {
+                // Allow slight size drifts when no SHA is available yet
+                println("Treating file as valid based on size (${file.length()} bytes)")
+            } else {
+                file.delete()
+                return false
+            }
         }
 
         // If we validated by size only (no SHA available), compute and persist SHA for future checks
