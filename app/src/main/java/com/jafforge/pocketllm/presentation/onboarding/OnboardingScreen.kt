@@ -30,7 +30,7 @@ fun OnboardingScreen(
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val pagerState = rememberPagerState(pageCount = { OnboardingData.pages.size })
+    val pagerState = rememberPagerState(pageCount = { uiState.pages.size })
     val scope = rememberCoroutineScope()
     
     LaunchedEffect(viewModel.uiEvent) {
@@ -48,69 +48,77 @@ fun OnboardingScreen(
         }
     }
     
+    // Solid, theme-aware background (no gradient)
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                        MaterialTheme.colorScheme.surface
-                    )
-                )
-            )
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Progress indicator
             OnboardingProgressIndicator(
                 currentPage = pagerState.currentPage,
-                totalPages = OnboardingData.pages.size,
-                modifier = Modifier.padding(top = 48.dp, bottom = 24.dp)
+                totalPages = uiState.pages.size,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(top = 8.dp, bottom = 8.dp)
             )
             
             // Main content pager
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             ) { page ->
+                if (uiState.pages.isEmpty()) return@HorizontalPager
                 OnboardingPageContent(
-                    page = OnboardingData.pages[page],
+                    page = uiState.pages[page],
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 32.dp)
+                        .padding(horizontal = 24.dp)
                 )
             }
             
             // Navigation buttons
-            OnboardingNavigationButtons(
-                currentPage = pagerState.currentPage,
-                totalPages = OnboardingData.pages.size,
-                currentPageData = OnboardingData.pages[pagerState.currentPage],
-                onNext = {
-                    if (pagerState.currentPage == OnboardingData.pages.size - 1) {
-                        viewModel.onAction(OnboardingAction.Complete)
-                    } else if (pagerState.currentPage == 4) { // Notification permission page
-                        viewModel.onAction(OnboardingAction.RequestNotificationPermission)
-                    } else {
-                        scope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+            if (!uiState.isLoading && uiState.pages.isNotEmpty()) {
+                OnboardingNavigationButtons(
+                    currentPage = pagerState.currentPage,
+                    totalPages = uiState.pages.size,
+                    currentPageData = uiState.pages[pagerState.currentPage],
+                    onNext = {
+                        val isLast = pagerState.currentPage == uiState.pages.lastIndex
+                        val current = uiState.pages[pagerState.currentPage]
+                        if (isLast) {
+                            viewModel.onAction(OnboardingAction.Complete)
+                        } else if (current.isPermissionStep) {
+                            viewModel.onAction(OnboardingAction.RequestNotificationPermission)
+                        } else {
+                            scope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
                         }
-                    }
-                },
-                onSkip = {
-                    if (pagerState.currentPage == OnboardingData.pages.size - 1) {
-                        viewModel.onAction(OnboardingAction.Complete)
-                    } else {
-                        scope.launch {
-                            pagerState.animateScrollToPage(OnboardingData.pages.size - 1)
+                    },
+                    onSkip = {
+                        val isLast = pagerState.currentPage == uiState.pages.lastIndex
+                        if (isLast) {
+                            viewModel.onAction(OnboardingAction.Complete)
+                        } else {
+                            scope.launch {
+                                pagerState.animateScrollToPage(uiState.pages.lastIndex)
+                            }
                         }
-                    }
-                },
-                modifier = Modifier.padding(32.dp)
-            )
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        .navigationBarsPadding()
+                )
+            }
         }
     }
 }
@@ -156,22 +164,18 @@ private fun OnboardingPageContent(
     page: OnboardingPage,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        // Icon
-        AnimatedVisibility(
-            visible = true,
-            enter = scaleIn(
-                animationSpec = tween(600, delayMillis = 200)
-            ) + fadeIn(animationSpec = tween(600, delayMillis = 200))
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .widthIn(max = 560.dp)
+                .padding(horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-
-        }
+        // No icons on onboarding screens (intentionally removed)
         
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         AnimatedVisibility(
             visible = true,
             enter = slideInVertically(
@@ -188,7 +192,7 @@ private fun OnboardingPageContent(
             )
         }
         
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         AnimatedVisibility(
             visible = true,
@@ -205,8 +209,21 @@ private fun OnboardingPageContent(
                 lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.2
             )
         }
-        
-        Spacer(modifier = Modifier.height(32.dp))
+
+        // Recommended model chip if available
+        page.recommended?.let { rec ->
+            Spacer(modifier = Modifier.height(16.dp))
+            AssistChip(
+                onClick = { },
+                label = { Text(rec) },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    labelColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
         
         if (page.features.isNotEmpty()) {
             AnimatedVisibility(
@@ -219,24 +236,26 @@ private fun OnboardingPageContent(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         page.features.forEach { feature ->
                             Text(
-                                text = feature,
+                                text = "• $feature",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
                 }
             }
+        }
         }
     }
 }
@@ -267,10 +286,14 @@ private fun OnboardingNavigationButtons(
         }
         
         // Next/CTA button
-        Button(
+        FilledTonalButton(
             onClick = onNext,
-            modifier = Modifier.height(56.dp),
-            shape = RoundedCornerShape(28.dp)
+            modifier = Modifier.height(52.dp),
+            shape = RoundedCornerShape(26.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -281,12 +304,12 @@ private fun OnboardingNavigationButtons(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
-                
+
                 if (currentPage < totalPages - 1) {
                     Text(
                         text = "${currentPage + 1}/$totalPages",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                     )
                 }
             }

@@ -2,9 +2,11 @@ package com.jafforge.pocketllm.presentation.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jafforge.pocketllm.data.permission.NotificationPermissionManager
 import com.jafforge.pocketllm.data.permission.NotificationPermissionResult
 import com.jafforge.pocketllm.data.permission.PermissionResultManager
 import com.jafforge.pocketllm.data.repository.OnboardingRepository
+import com.jafforge.pocketllm.domain.repository.DeviceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -13,7 +15,9 @@ import javax.inject.Inject
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val onboardingRepository: OnboardingRepository,
-    private val permissionResultManager: PermissionResultManager
+    private val permissionResultManager: PermissionResultManager,
+    private val notificationPermissionManager: NotificationPermissionManager,
+    private val deviceRepository: DeviceRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
@@ -23,6 +27,24 @@ class OnboardingViewModel @Inject constructor(
     val uiEvent: SharedFlow<OnboardingUiEvent> = _uiEvent.asSharedFlow()
     
     init {
+        // Build pages based on device + permission state
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            val hasPermission = notificationPermissionManager.hasNotificationPermission()
+            val asked = onboardingRepository.wasNotificationPermissionAsked()
+            val capability = deviceRepository.getDeviceCapability()
+            val recommended = capability.getRecommendedModel().displayName
+
+            val base = OnboardingData.pages
+            val filtered = base.filterNot { page ->
+                page.isPermissionStep && (hasPermission || asked)
+            }.map { page ->
+                if (page.title == "Choose Your AI Model") {
+                    page.copy(recommended = "Best for your device: $recommended")
+                } else page
+            }
+            _uiState.update { it.copy(isLoading = false, pages = filtered) }
+        }
         observePermissionResults()
     }
 
@@ -72,7 +94,8 @@ class OnboardingViewModel @Inject constructor(
 }
 
 data class OnboardingUiState(
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val pages: List<OnboardingPage> = emptyList()
 )
 
 sealed class OnboardingAction {

@@ -9,6 +9,7 @@ import androidx.work.workDataOf
 import com.jafforge.pocketllm.data.util.DownloadError
 import com.jafforge.pocketllm.data.util.DownloadResult
 import com.jafforge.pocketllm.data.util.ResumableDownloader
+import com.jafforge.pocketllm.data.util.FileIntegrityVerifier
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.service.DownloadNotificationHelper
 import kotlinx.coroutines.flow.collect
@@ -38,7 +39,7 @@ class SimpleModelDownloadWorker(
         
         val authToken = inputData.getString(KEY_AUTH_TOKEN)
         val destinationFile = File(applicationContext.filesDir, "models/${modelType.fileName}")
-        
+
         return try {
             // Set initial progress
             setProgress(workDataOf(KEY_PROGRESS to 0))
@@ -48,13 +49,17 @@ class SimpleModelDownloadWorker(
             
             val resumableDownloader = ResumableDownloader(applicationContext)
             var finalResult: Result = Result.failure()
-            
+
+            // Prefer stored SHA256 if available
+            val prefs = applicationContext.getSharedPreferences("pocket_llm_prefs", Context.MODE_PRIVATE)
+            val storedSha = prefs.getString("sha256_${modelType.name}", null)
+
             resumableDownloader.downloadWithResume(
                 url = modelType.downloadUrl,
                 destinationFile = destinationFile,
                 authToken = if (modelType.requiresLicense) authToken else null,
                 expectedSizeMB = modelType.fileSizeMB,
-                expectedSha256 = modelType.expectedSha256
+                expectedSha256 = storedSha ?: modelType.expectedSha256
             ).collect { downloadResult ->
                 when (downloadResult) {
                     is DownloadResult.Progress -> {
@@ -66,6 +71,13 @@ class SimpleModelDownloadWorker(
                         setForeground(createForegroundInfo(modelType, downloadResult.percentage))
                     }
                     is DownloadResult.Success -> {
+                        // If no SHA was known beforehand, compute and persist it now for future validations
+                        if (storedSha.isNullOrBlank() && modelType.expectedSha256 == null) {
+                            try {
+                                val computed = FileIntegrityVerifier.computeSha256(destinationFile)
+                                prefs.edit().putString("sha256_${modelType.name}", computed).apply()
+                            } catch (_: Exception) { }
+                        }
                         val successData = workDataOf(
                             KEY_PROGRESS to 100,
                             KEY_DOWNLOAD_COMPLETE to true

@@ -36,7 +36,7 @@ fun PocketLLMNavigation(
                 onRequestNotificationPermission = onRequestNotificationPermissionOnboarding
             )
         }
-        
+
         composable(Screen.ModelPicker.route) {
             ModelPickerScreen(
                 onNavigateToChat = {

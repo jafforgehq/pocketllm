@@ -31,11 +31,7 @@
             </intent-filter>
         </activity>
         
-        <service
-            android:name=".service.ModelDownloadService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
+        <!-- Legacy ModelDownloadService removed; WorkManager handles downloads -->
         
         <!-- WorkManager SystemForegroundService -->
         <service

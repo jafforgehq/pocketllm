@@ -178,6 +178,8 @@ fun ModelPickerScreen(
     }
 }
 
+// SmartStartHero removed per minimal onboarding
+
 @Composable
 private fun ModernModelPicker(
     models: List<ModelInfo>,
@@ -245,7 +247,8 @@ private fun ModelCategorySection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -272,11 +275,19 @@ private fun ModelCategorySection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(
-                    text = "${models.size} model${if (models.size != 1) "s" else ""}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium
+                AssistChip(
+                    onClick = { },
+                    label = {
+                        Text(
+                            text = "${models.size} model${if (models.size != 1) "s" else ""}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    },
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        labelColor = MaterialTheme.colorScheme.primary
+                    )
                 )
             }
         }

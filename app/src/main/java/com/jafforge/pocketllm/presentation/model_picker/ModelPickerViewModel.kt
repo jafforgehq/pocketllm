@@ -31,6 +31,7 @@ class ModelPickerViewModel @Inject constructor(
     val uiEvent: SharedFlow<ModelPickerUiEvent> = _uiEvent.asSharedFlow()
     
     private var isSelectingModel = false
+    // no quick-start pending model in minimal onboarding flow
 
     init {
         loadModels()
@@ -93,6 +94,8 @@ class ModelPickerViewModel @Inject constructor(
                                 updateModelDownloadState(modelType, isDownloading = false, isDownloaded = true)
                                 _uiEvent.emit(ModelPickerUiEvent.ShowSuccess("${modelType.displayName} downloaded successfully!"))
                                 loadModels() // Refresh the models list
+
+                                // Download complete; UI refreshed and user can select model
                             }
                             else -> {
                                 // Progress update
@@ -106,6 +109,8 @@ class ModelPickerViewModel @Inject constructor(
             }
         }
     }
+
+    // quick-start removed for minimal onboarding
 
     private fun selectModel(modelType: ModelType) {
         if (isSelectingModel) {

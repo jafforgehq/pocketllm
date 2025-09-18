@@ -95,4 +95,6 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
     implementation(libs.tasks.genai)
+    // Encrypted preferences for secure storage
+    implementation(libs.androidx.security.crypto)
 }

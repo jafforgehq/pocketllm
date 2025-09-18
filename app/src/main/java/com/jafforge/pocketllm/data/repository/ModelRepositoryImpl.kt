@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import com.jafforge.pocketllm.data.manager.WorkManagerDownloadManager
 import com.jafforge.pocketllm.data.util.FileIntegrityVerifier
 import com.jafforge.pocketllm.domain.model.ModelInfo
@@ -34,6 +36,28 @@ class ModelRepositoryImpl @Inject constructor(
         if (!modelsDir.exists()) {
             modelsDir.mkdirs()
         }
+    }
+
+    // Encrypted preferences for sensitive values (e.g., tokens)
+    private val securePrefs: SharedPreferences by lazy {
+        val masterKey = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        EncryptedSharedPreferences.create(
+            context,
+            "pocket_llm_secure_prefs",
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
+
+    private fun getStoredSha256(modelType: ModelType): String? {
+        return sharedPreferences.getString("sha256_${modelType.name}", null)
+    }
+
+    private fun setStoredSha256(modelType: ModelType, sha256: String) {
+        sharedPreferences.edit().putString("sha256_${modelType.name}", sha256).apply()
     }
 
     override fun getAvailableModels(): Flow<List<ModelInfo>> = flow {
@@ -138,21 +162,32 @@ class ModelRepositoryImpl @Inject constructor(
     override suspend fun isModelDownloaded(modelType: ModelType): Boolean {
         val file = getModelFile(modelType)
         if (!file.exists()) return false
-        
+
+        // Prefer stored SHA256 if present, fallback to ModelType constant, then size-only
+        val expectedSha = getStoredSha256(modelType) ?: modelType.expectedSha256
+
         // Quick integrity check - if file exists but fails integrity, consider it not downloaded
         val integrityResult = FileIntegrityVerifier.verifyFileIntegrity(
             file = file,
-            expectedSha256 = modelType.expectedSha256,
+            expectedSha256 = expectedSha,
             expectedSizeMB = modelType.fileSizeMB
         )
-        
+
         if (!integrityResult.isValid) {
             println("Model file exists but failed integrity check: ${integrityResult.errorMessage}")
             // Optionally delete corrupted file
             file.delete()
             return false
         }
-        
+
+        // If we validated by size only (no SHA available), compute and persist SHA for future checks
+        if (expectedSha.isNullOrBlank()) {
+            try {
+                val computed = FileIntegrityVerifier.computeSha256(file)
+                setStoredSha256(modelType, computed)
+            } catch (_: Exception) { }
+        }
+
         return true
     }
 
@@ -190,17 +225,17 @@ class ModelRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setHuggingFaceToken(token: String) {
-        sharedPreferences.edit()
+        securePrefs.edit()
             .putString(KEY_HUGGINGFACE_TOKEN, token)
             .apply()
     }
 
     override suspend fun getHuggingFaceToken(): String? {
-        return sharedPreferences.getString(KEY_HUGGINGFACE_TOKEN, null)
+        return securePrefs.getString(KEY_HUGGINGFACE_TOKEN, null)
     }
 
     override suspend fun clearHuggingFaceToken() {
-        sharedPreferences.edit()
+        securePrefs.edit()
             .remove(KEY_HUGGINGFACE_TOKEN)
             .apply()
     }

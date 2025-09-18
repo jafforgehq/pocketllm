@@ -22,11 +22,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import com.jafforge.pocketllm.data.permission.NotificationPermissionManager
 import com.jafforge.pocketllm.data.permission.PermissionResultManager
-import com.jafforge.pocketllm.data.repository.OnboardingRepository
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ModelRepository
 import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import com.jafforge.pocketllm.presentation.model_picker.ModelPickerViewModel
+import com.jafforge.pocketllm.data.repository.OnboardingRepository
 import com.jafforge.pocketllm.presentation.navigation.PocketLLMNavigation
 import com.jafforge.pocketllm.presentation.navigation.Screen
 import com.jafforge.pocketllm.presentation.settings.ThemeMode
@@ -66,17 +66,13 @@ class MainActivity : ComponentActivity() {
             PocketLLMTheme(themeMode = themeMode) {
                 val navController = rememberNavController()
                 var startDestination by remember { mutableStateOf<String?>(null) }
-                
+
                 LaunchedEffect(Unit) {
                     onboardingRepository.isOnboardingCompleted().collect { isCompleted ->
-                        startDestination = if (isCompleted) {
-                            Screen.Chat.route
-                        } else {
-                            Screen.Onboarding.route
-                        }
+                        startDestination = if (isCompleted) Screen.ModelPicker.route else Screen.Onboarding.route
                     }
                 }
-                
+
                 startDestination?.let { destination ->
                     PocketLLMNavigation(
                         navController = navController,
