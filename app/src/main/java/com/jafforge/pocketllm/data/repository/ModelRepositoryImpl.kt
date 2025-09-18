@@ -14,10 +14,12 @@ import com.jafforge.pocketllm.domain.repository.ModelRepository
 import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -60,17 +62,14 @@ class ModelRepositoryImpl @Inject constructor(
         sharedPreferences.edit().putString("sha256_${modelType.name}", sha256).apply()
     }
 
-    override fun getAvailableModels(): Flow<List<ModelInfo>> = flow {
-        val modelInfos = ModelType.values().map { modelType ->
-            ModelInfo(
-                type = modelType,
-                isDownloaded = isModelDownloaded(modelType),
-                isRecommended = false, // Will be set by use case
-                canRun = false // Will be set by use case
-            )
-        }
-        emit(modelInfos)
-    }.flowOn(Dispatchers.IO)
+    override fun getAvailableModels(): Flow<List<ModelInfo>> {
+        return workManagerDownloadManager.getAllActiveDownloads()
+            .onStart { emit(emptyList()) }
+            .map { activeDownloads ->
+                buildModelInfoList(activeDownloads)
+            }
+            .flowOn(Dispatchers.IO)
+    }
 
     override suspend fun downloadModel(modelType: ModelType): Flow<Int> = flow {
         // Check network connectivity first
@@ -110,34 +109,31 @@ class ModelRepositoryImpl @Inject constructor(
     
     override suspend fun pauseDownload() {
         // Get the currently downloading model and pause it
-        workManagerDownloadManager.getAllActiveDownloads().collect { downloads ->
-            downloads.forEach { download ->
-                if (!download.isComplete && download.error == null) {
-                    workManagerDownloadManager.pauseDownload(download.modelType)
-                }
+        val downloads = workManagerDownloadManager.getAllActiveDownloads().first()
+        downloads.forEach { download ->
+            if (!download.isComplete && download.error == null) {
+                workManagerDownloadManager.pauseDownload(download.modelType)
             }
         }
     }
     
     override suspend fun resumeDownload() {
         // Get the paused model and resume it
-        workManagerDownloadManager.getAllActiveDownloads().collect { downloads ->
-            downloads.forEach { download ->
-                if (download.isPaused) {
-                    val authToken = if (download.modelType.requiresLicense) getHuggingFaceToken() else null
-                    workManagerDownloadManager.resumeDownload(download.modelType, authToken)
-                }
+        val downloads = workManagerDownloadManager.getAllActiveDownloads().first()
+        downloads.forEach { download ->
+            if (download.isPaused) {
+                val authToken = if (download.modelType.requiresLicense) getHuggingFaceToken() else null
+                workManagerDownloadManager.resumeDownload(download.modelType, authToken)
             }
         }
     }
     
     override suspend fun cancelDownload() {
         // Cancel all active downloads
-        workManagerDownloadManager.getAllActiveDownloads().collect { downloads ->
-            downloads.forEach { download ->
-                if (!download.isComplete) {
-                    workManagerDownloadManager.cancelDownload(download.modelType)
-                }
+        val downloads = workManagerDownloadManager.getAllActiveDownloads().first()
+        downloads.forEach { download ->
+            if (!download.isComplete) {
+                workManagerDownloadManager.cancelDownload(download.modelType)
             }
         }
     }
@@ -240,6 +236,38 @@ class ModelRepositoryImpl @Inject constructor(
             .apply()
     }
 
+
+    private suspend fun buildModelInfoList(
+        activeDownloads: List<WorkManagerDownloadManager.DownloadProgress>
+    ): List<ModelInfo> {
+        val downloadsByType = activeDownloads.associateBy { it.modelType }
+        return ModelType.values().map { modelType ->
+            val download = downloadsByType[modelType]
+            val isDownloaded = if (download != null && !download.isComplete) {
+                false
+            } else {
+                isModelDownloaded(modelType)
+            }
+            val effectiveProgress = when {
+                isDownloaded -> 100
+                download?.isComplete == true -> 100
+                download?.error != null -> maxOf(0, download.progress)
+                download != null -> maxOf(0, download.progress)
+                else -> 0
+            }
+
+            ModelInfo(
+                type = modelType,
+                isDownloaded = isDownloaded,
+                isRecommended = false,
+                canRun = false,
+                downloadProgress = effectiveProgress,
+                isDownloading = download != null && download.error == null && !download.isComplete,
+                isSelected = false,
+                errorMessage = download?.error
+            )
+        }
+    }
 
     companion object {
         private const val KEY_SELECTED_MODEL = "selected_model"

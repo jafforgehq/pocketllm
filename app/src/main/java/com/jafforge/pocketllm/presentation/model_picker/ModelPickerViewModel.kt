@@ -13,6 +13,7 @@ import com.jafforge.pocketllm.domain.usecase.GetAvailableModelsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,6 +33,7 @@ class ModelPickerViewModel @Inject constructor(
     
     private var isSelectingModel = false
     // no quick-start pending model in minimal onboarding flow
+    private var modelsJob: Job? = null
 
     init {
         loadModels()
@@ -39,7 +41,8 @@ class ModelPickerViewModel @Inject constructor(
     }
 
     private fun loadModels() {
-        viewModelScope.launch {
+        modelsJob?.cancel()
+        modelsJob = viewModelScope.launch {
             getAvailableModelsUseCase()
                 .catch { error ->
                     _uiState.update { it.copy(error = error.message) }

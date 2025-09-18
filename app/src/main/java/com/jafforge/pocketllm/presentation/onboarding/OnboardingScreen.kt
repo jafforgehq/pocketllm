@@ -285,7 +285,6 @@ private fun OnboardingNavigationButtons(
             Spacer(modifier = Modifier.width(1.dp))
         }
         
-        // Next/CTA button
         FilledTonalButton(
             onClick = onNext,
             modifier = Modifier.height(52.dp),

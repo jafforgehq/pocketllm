@@ -47,6 +47,7 @@ class WorkManagerDownloadManager @Inject constructor(
                 SimpleModelDownloadWorker.KEY_MODEL_TYPE to modelType.name,
                 SimpleModelDownloadWorker.KEY_AUTH_TOKEN to authToken
             ))
+            .addTag(BASE_DOWNLOAD_TAG)
             .addTag(getDownloadTag(modelType))
             .build()
         
@@ -78,20 +79,34 @@ class WorkManagerDownloadManager @Inject constructor(
             .map { workInfoList ->
                 val workInfo = workInfoList.firstOrNull()
                 if (workInfo != null) {
-                    val progress = workInfo.progress.getInt(SimpleModelDownloadWorker.KEY_PROGRESS, 0)
-                    val isComplete = workInfo.progress.getBoolean(SimpleModelDownloadWorker.KEY_DOWNLOAD_COMPLETE, false)
+                    val dataForLookup = if (workInfo.state.isFinished) workInfo.outputData else workInfo.progress
+                    val modelTypeName = dataForLookup.getString(SimpleModelDownloadWorker.KEY_MODEL_TYPE)
+                        ?: workInfo.modelTypeTag()
+                    val resolvedModelType = modelTypeName?.let { name ->
+                        ModelType.values().find { it.name == name }
+                    } ?: modelType
+                    val dataForProgress = if (workInfo.state.isFinished) workInfo.outputData else workInfo.progress
+                    val progress = when {
+                        workInfo.state == WorkInfo.State.SUCCEEDED -> dataForProgress.getInt(SimpleModelDownloadWorker.KEY_PROGRESS, 100)
+                        else -> dataForProgress.getInt(SimpleModelDownloadWorker.KEY_PROGRESS, 0)
+                    }
+                    val isComplete = when {
+                        workInfo.state == WorkInfo.State.SUCCEEDED -> true
+                        else -> dataForProgress.getBoolean(SimpleModelDownloadWorker.KEY_DOWNLOAD_COMPLETE, false)
+                    }
                     val errorMessage = workInfo.progress.getString(SimpleModelDownloadWorker.KEY_ERROR_MESSAGE)
+                        ?: workInfo.outputData.getString(SimpleModelDownloadWorker.KEY_ERROR_MESSAGE)
                     val isPaused = progress == -1 // -1 indicates paused state
                     
                     // Handle completion notification
                     if (workInfo.state == WorkInfo.State.SUCCEEDED && isComplete) {
-                        showCompletionNotification(modelType)
+                        showCompletionNotification(resolvedModelType)
                     } else if (workInfo.state == WorkInfo.State.FAILED && errorMessage != null) {
-                        showErrorNotification(modelType, errorMessage)
+                        showErrorNotification(resolvedModelType, errorMessage)
                     }
                     
                     DownloadProgress(
-                        modelType = modelType,
+                        modelType = resolvedModelType,
                         progress = if (isPaused) progress else maxOf(0, progress),
                         isComplete = isComplete,
                         isPaused = isPaused,
@@ -105,18 +120,28 @@ class WorkManagerDownloadManager @Inject constructor(
     }
     
     fun getAllActiveDownloads(): Flow<List<DownloadProgress>> {
-        return workManager.getWorkInfosByTagFlow("download")
+        return workManager.getWorkInfosByTagFlow(BASE_DOWNLOAD_TAG)
             .map { workInfoList ->
                 workInfoList.mapNotNull { workInfo ->
-                    val modelTypeName = workInfo.progress.getString(SimpleModelDownloadWorker.KEY_MODEL_TYPE)
+                    val dataForLookup = if (workInfo.state.isFinished) workInfo.outputData else workInfo.progress
+                    val modelTypeName = dataForLookup.getString(SimpleModelDownloadWorker.KEY_MODEL_TYPE)
+                        ?: workInfo.modelTypeTag()
                     val modelType = modelTypeName?.let { name ->
                         ModelType.values().find { it.name == name }
                     }
                     
                     if (modelType != null) {
-                        val progress = workInfo.progress.getInt(SimpleModelDownloadWorker.KEY_PROGRESS, 0)
-                        val isComplete = workInfo.progress.getBoolean(SimpleModelDownloadWorker.KEY_DOWNLOAD_COMPLETE, false)
+                        val dataForProgress = if (workInfo.state.isFinished) workInfo.outputData else workInfo.progress
+                        val progress = when {
+                            workInfo.state == WorkInfo.State.SUCCEEDED -> dataForProgress.getInt(SimpleModelDownloadWorker.KEY_PROGRESS, 100)
+                            else -> dataForProgress.getInt(SimpleModelDownloadWorker.KEY_PROGRESS, 0)
+                        }
+                        val isComplete = when {
+                            workInfo.state == WorkInfo.State.SUCCEEDED -> true
+                            else -> dataForProgress.getBoolean(SimpleModelDownloadWorker.KEY_DOWNLOAD_COMPLETE, false)
+                        }
                         val errorMessage = workInfo.progress.getString(SimpleModelDownloadWorker.KEY_ERROR_MESSAGE)
+                            ?: workInfo.outputData.getString(SimpleModelDownloadWorker.KEY_ERROR_MESSAGE)
                         val isPaused = progress == -1
                         
                         DownloadProgress(
@@ -148,6 +173,11 @@ class WorkManagerDownloadManager @Inject constructor(
     private fun getDownloadTag(modelType: ModelType): String {
         return "download_${modelType.name}"
     }
+
+    private fun WorkInfo.modelTypeTag(): String? {
+        val tag = tags.firstOrNull { it.startsWith(MODEL_DOWNLOAD_TAG_PREFIX) && it != BASE_DOWNLOAD_TAG }
+        return tag?.removePrefix(MODEL_DOWNLOAD_TAG_PREFIX)
+    }
     
     private fun showCompletionNotification(modelType: ModelType) {
         val notification = notificationHelper.createCompletionNotification(
@@ -172,3 +202,6 @@ class WorkManagerDownloadManager @Inject constructor(
         )
     }
 }
+
+private const val BASE_DOWNLOAD_TAG = "download"
+private const val MODEL_DOWNLOAD_TAG_PREFIX = "download_"

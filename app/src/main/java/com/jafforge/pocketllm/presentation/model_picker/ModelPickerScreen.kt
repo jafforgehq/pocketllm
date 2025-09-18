@@ -3,22 +3,21 @@ package com.jafforge.pocketllm.presentation.model_picker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -274,21 +273,13 @@ private fun ModelCategorySection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                AssistChip(
-                    onClick = { },
-                    label = {
-                        Text(
-                            text = "${models.size} model${if (models.size != 1) "s" else ""}",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    },
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        labelColor = MaterialTheme.colorScheme.primary
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "${models.size} model${if (models.size != 1) "s" else ""}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                )
+                }
             }
         }
         
@@ -316,125 +307,55 @@ private fun EnhancedModelCard(
     onAction: (ModelPickerAction) -> Unit,
     isSelectingModel: Boolean
 ) {
+    var showDetails by rememberSaveable(modelInfo.type) { mutableStateOf(false) }
+
+    val containerColor = when {
+        modelInfo.isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        modelInfo.errorMessage != null -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+
+    val cardBorder = when {
+        modelInfo.isSelected -> CardDefaults.outlinedCardBorder().copy(
+            brush = Brush.linearGradient(
+                listOf(
+                    MaterialTheme.colorScheme.primary,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                )
+            ),
+            width = 2.dp
+        )
+        else -> null
+    }
+
+    val statusText = when {
+        modelInfo.errorMessage != null -> "Download failed: ${modelInfo.errorMessage}"
+        modelInfo.isDownloaded -> "Ready to use offline"
+        modelInfo.isDownloading && modelInfo.downloadProgress > 0 -> "Downloading • ${modelInfo.downloadProgress}% completed"
+        modelInfo.isDownloading -> "Preparing download..."
+        !modelInfo.canRun -> "Requires ${modelInfo.type.minRamGB}GB RAM"
+        else -> "Download to use this model locally"
+    }
+
+    val statusColor = when {
+        modelInfo.errorMessage != null -> MaterialTheme.colorScheme.error
+        modelInfo.isDownloaded -> MaterialTheme.colorScheme.secondary
+        modelInfo.isDownloading -> MaterialTheme.colorScheme.primary
+        !modelInfo.canRun -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                modelInfo.isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                !modelInfo.canRun -> MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-                else -> MaterialTheme.colorScheme.surface
-            }
-        ),
-        border = if (modelInfo.isSelected) {
-            CardDefaults.outlinedCardBorder().copy(
-                brush = Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                    )
-                ),
-                width = 2.dp
-            )
-        } else null
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = cardBorder,
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // Header with icon, title and recommended label
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = modelInfo.type.displayName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (modelInfo.isSelected) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = "Selected",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    
-                    if (modelInfo.isRecommended) {
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = "Recommended",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                
-                // Status badges
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (modelInfo.isSelected) {
-                        AssistChip(
-                            onClick = { },
-                            label = { 
-                                Text(
-                                    "Currently Active", 
-                                    style = MaterialTheme.typography.labelSmall
-                                ) 
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                labelColor = MaterialTheme.colorScheme.primary,
-                                leadingIconContentColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier.height(24.dp)
-                        )
-                    }
-                    if (modelInfo.isRecommended) {
-                        AssistChip(
-                            onClick = { },
-                            label = { 
-                                Text(
-                                    "Recommended", 
-                                    style = MaterialTheme.typography.labelSmall
-                                ) 
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Star,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                                labelColor = MaterialTheme.colorScheme.primary,
-                                leadingIconContentColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier.height(24.dp)
-                        )
-                    }
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            // Specs row
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            HeaderSection(modelInfo)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -446,52 +367,264 @@ private fun EnhancedModelCard(
                 )
                 ModelSpec(
                     icon = Icons.Default.Settings,
-                    label = "${modelInfo.type.minRamGB}GB",
+                    label = "${modelInfo.type.minRamGB}GB RAM",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            
-            // Status and warnings
-            if (!modelInfo.canRun) {
+
+            if (modelInfo.type.requiresLicense) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "⚠️ Insufficient RAM",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            
-            if (modelInfo.type.requiresLicense) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "📄 License required",
+                    text = "📄 License required before download",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            
+
             Spacer(modifier = Modifier.height(12.dp))
-            
-            // Progress or action
-            if (modelInfo.isDownloading) {
-                LinearProgressIndicator(
-                    progress = { modelInfo.downloadProgress / 100f },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary
+
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = statusColor,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            when {
+                modelInfo.errorMessage != null -> ErrorActions(modelInfo, onAction)
+                modelInfo.isDownloaded -> IdleModelActions(modelInfo, onAction, isSelectingModel)
+                modelInfo.isDownloading -> DownloadInProgressSection(modelInfo)
+                else -> IdleModelActions(modelInfo, onAction, isSelectingModel)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+            AnimatedVisibility(visible = showDetails) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = getModelDescription(modelInfo.type),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!modelInfo.canRun) {
+                        Text(
+                            text = "• Your device reports less than ${modelInfo.type.minRamGB}GB RAM",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    Text(
+                        text = "Ideal for: ${modelInfo.type.displayName} workloads",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            TextButton(onClick = { showDetails = !showDetails }) {
+                val label = if (showDetails) "Hide details" else "Model details"
+                Icon(
+                    imageVector = if (showDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(label)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderSection(modelInfo: ModelInfo) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Downloading ${modelInfo.downloadProgress}%",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = modelInfo.type.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
-            } else {
-                ModelActionButton(
-                    modelInfo = modelInfo,
-                    onAction = onAction,
-                    isSelectingModel = isSelectingModel
+                if (modelInfo.isSelected) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = "Selected",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (modelInfo.isRecommended) {
+                AssistChip(
+                    onClick = { },
+                    label = {
+                        Text(
+                            text = "Recommended",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Star,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                 )
+            }
+        }
+
+        if (modelInfo.isSelected) {
+            Spacer(modifier = Modifier.height(8.dp))
+            AssistChip(
+                onClick = { },
+                label = {
+                    Text(
+                        text = "Currently active",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                    labelColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadInProgressSection(
+    modelInfo: ModelInfo
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LinearProgressIndicator(
+            progress = { modelInfo.downloadProgress.coerceIn(0, 100) / 100f },
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Text(
+            text = "Keep the app open for faster downloads.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ErrorActions(
+    modelInfo: ModelInfo,
+    onAction: (ModelPickerAction) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "You can retry or remove the partial file.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = { onAction(ModelPickerAction.DownloadModel(modelInfo.type)) },
+                modifier = Modifier.weight(1f),
+                enabled = modelInfo.canRun
+            ) {
+                Text("Retry download")
+            }
+            OutlinedButton(
+                onClick = { onAction(ModelPickerAction.DeleteModel(modelInfo.type)) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Delete file")
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdleModelActions(
+    modelInfo: ModelInfo,
+    onAction: (ModelPickerAction) -> Unit,
+    isSelectingModel: Boolean
+) {
+    when {
+        modelInfo.isDownloaded && modelInfo.isSelected -> {
+            Button(
+                onClick = { },
+                enabled = false,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                    contentColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("In use")
+            }
+        }
+        modelInfo.isDownloaded -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = { onAction(ModelPickerAction.SelectModel(modelInfo.type)) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (isSelectingModel) "Switching..." else "Use this model")
+                }
+                OutlinedButton(
+                    onClick = { onAction(ModelPickerAction.DeleteModel(modelInfo.type)) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Delete")
+                }
+            }
+        }
+        !modelInfo.canRun -> {
+            OutlinedButton(
+                onClick = { },
+                enabled = false,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Requires ${modelInfo.type.minRamGB}GB RAM")
+            }
+        }
+        else -> {
+            Button(
+                onClick = { onAction(ModelPickerAction.DownloadModel(modelInfo.type)) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Download")
             }
         }
     }
@@ -522,263 +655,12 @@ private fun ModelSpec(
 }
 
 
-@Composable
-private fun ModelActionButton(
-    modelInfo: ModelInfo,
-    onAction: (ModelPickerAction) -> Unit,
-    isSelectingModel: Boolean
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        when {
-            modelInfo.isDownloaded && modelInfo.isSelected -> {
-                Button(
-                    onClick = { },
-                    enabled = false,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        contentColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Selected")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                OutlinedButton(
-                    onClick = { onAction(ModelPickerAction.DeleteModel(modelInfo.type)) }
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                }
-            }
-            modelInfo.isDownloaded -> {
-                Button(
-                    onClick = { onAction(ModelPickerAction.SelectModel(modelInfo.type)) },
-                    enabled = !isSelectingModel,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(if (isSelectingModel) "Loading..." else "Switch to This Model")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                OutlinedButton(
-                    onClick = { onAction(ModelPickerAction.DeleteModel(modelInfo.type)) }
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                }
-            }
-            modelInfo.canRun -> {
-                Button(
-                    onClick = { onAction(ModelPickerAction.DownloadModel(modelInfo.type)) },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Download")
-                }
-            }
-            else -> {
-                OutlinedButton(
-                    onClick = { },
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Requires ${modelInfo.type.minRamGB}GB RAM")
-                }
-            }
-        }
-    }
-}
-
-
 private fun getModelDescription(modelType: ModelType): String {
     return when (modelType) {
         ModelType.GEMMA_3N_E2B_IT -> "Latest Google model with optimized efficiency and quality"
         ModelType.QWEN_2_5_3B -> "High-performance model for the best quality responses"
         ModelType.GEMMA3_1B_IT_Q8 -> "Balanced performance with high-quality 8-bit quantization"
         ModelType.GEMMA3_1B_IT_Q4 -> "Efficient model optimized for lower-end devices"
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ModelCard(
-    modelInfo: ModelInfo,
-    onAction: (ModelPickerAction) -> Unit,
-    isSelectingModel: Boolean = false
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (modelInfo.canRun) 
-                MaterialTheme.colorScheme.surface 
-            else 
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = modelInfo.type.displayName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                
-                if (modelInfo.isRecommended) {
-                    AssistChip(
-                        onClick = { },
-                        label = { Text("Recommended") },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            labelColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Size: ${modelInfo.type.fileSizeMB} MB • Min RAM: ${modelInfo.type.minRamGB} GB",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            
-            // Show model-specific info
-            when (modelInfo.type) {
-                ModelType.GEMMA_3N_E2B_IT -> {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "⭐ Latest Google model • Optimized efficiency and quality",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                ModelType.QWEN_2_5_3B -> {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "🚀 High-performance • Best quality responses",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                ModelType.GEMMA3_1B_IT_Q8 -> {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "⚡ Balanced • High quality 8-bit quantization",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-                ModelType.GEMMA3_1B_IT_Q4 -> {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "📱 Efficient • Fast 4-bit quantization for lower-end devices",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                }
-            }
-            
-            if (modelInfo.type.requiresLicense) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "⚠️ Requires license acceptance",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            
-            // RAM warning for insufficient devices
-            if (!modelInfo.canRun) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "❌ Insufficient RAM - requires ${modelInfo.type.minRamGB} GB",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (modelInfo.isDownloading) {
-                Column {
-                    LinearProgressIndicator(
-                        progress = { modelInfo.downloadProgress / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Downloading... ${modelInfo.downloadProgress}%",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                when {
-                    modelInfo.isDownloading -> {
-                        Button(
-                            onClick = { /* Cancel download - can be implemented */ },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Text("Cancel")
-                        }
-                    }
-                    modelInfo.isDownloaded -> {
-                        Button(
-                            onClick = { onAction(ModelPickerAction.SelectModel(modelInfo.type)) },
-                            enabled = !isSelectingModel
-                        ) {
-                            Text(if (isSelectingModel) "Selecting..." else "Use Model")
-                        }
-                        OutlinedButton(
-                            onClick = { onAction(ModelPickerAction.DeleteModel(modelInfo.type)) }
-                        ) {
-                            Text("Delete")
-                        }
-                    }
-                    modelInfo.canRun -> {
-                        Button(
-                            onClick = { onAction(ModelPickerAction.DownloadModel(modelInfo.type)) }
-                        ) {
-                            Text("Download")
-                        }
-                    }
-                    else -> {
-                        Button(
-                            onClick = { },
-                            enabled = false,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        ) {
-                            Text("Requires ${modelInfo.type.minRamGB} GB RAM")
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

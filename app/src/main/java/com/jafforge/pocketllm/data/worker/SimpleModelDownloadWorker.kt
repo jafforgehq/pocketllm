@@ -42,7 +42,12 @@ class SimpleModelDownloadWorker(
 
         return try {
             // Set initial progress
-            setProgress(workDataOf(KEY_PROGRESS to 0))
+            setProgress(
+                workDataOf(
+                    KEY_MODEL_TYPE to modelType.name,
+                    KEY_PROGRESS to 0
+                )
+            )
             
             // Set foreground info for long-running task
             setForeground(createForegroundInfo(modelType, 0))
@@ -64,7 +69,10 @@ class SimpleModelDownloadWorker(
                 when (downloadResult) {
                     is DownloadResult.Progress -> {
                         // Update progress
-                        val progressData = workDataOf(KEY_PROGRESS to downloadResult.percentage)
+                        val progressData = workDataOf(
+                            KEY_MODEL_TYPE to modelType.name,
+                            KEY_PROGRESS to downloadResult.percentage
+                        )
                         setProgress(progressData)
                         
                         // Update foreground notification
@@ -79,6 +87,7 @@ class SimpleModelDownloadWorker(
                             } catch (_: Exception) { }
                         }
                         val successData = workDataOf(
+                            KEY_MODEL_TYPE to modelType.name,
                             KEY_PROGRESS to 100,
                             KEY_DOWNLOAD_COMPLETE to true
                         )
@@ -87,6 +96,7 @@ class SimpleModelDownloadWorker(
                     }
                     is DownloadResult.Error -> {
                         val errorData = workDataOf(
+                            KEY_MODEL_TYPE to modelType.name,
                             KEY_ERROR_MESSAGE to downloadResult.error.message,
                             KEY_PROGRESS to 0
                         )
@@ -126,7 +136,12 @@ class SimpleModelDownloadWorker(
                     }
                     is DownloadResult.Paused -> {
                         // Update UI to show paused state
-                        setProgress(workDataOf(KEY_PROGRESS to -1)) // -1 indicates paused
+                        setProgress(
+                            workDataOf(
+                                KEY_MODEL_TYPE to modelType.name,
+                                KEY_PROGRESS to -1
+                            )
+                        ) // -1 indicates paused
                     }
                     is DownloadResult.Resumed -> {
                         // Resume progress updates
@@ -139,6 +154,7 @@ class SimpleModelDownloadWorker(
             
         } catch (e: Exception) {
             val errorData = workDataOf(
+                KEY_MODEL_TYPE to modelType.name,
                 KEY_ERROR_MESSAGE to (e.message ?: "Unknown error occurred"),
                 KEY_PROGRESS to 0
             )

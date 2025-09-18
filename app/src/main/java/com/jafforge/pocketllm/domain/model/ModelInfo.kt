@@ -7,5 +7,6 @@ data class ModelInfo(
     val canRun: Boolean,
     val downloadProgress: Int = 0,
     val isDownloading: Boolean = false,
-    val isSelected: Boolean = false
+    val isSelected: Boolean = false,
+    val errorMessage: String? = null
 )
