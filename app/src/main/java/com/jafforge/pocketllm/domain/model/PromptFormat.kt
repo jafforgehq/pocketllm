@@ -4,5 +4,6 @@ enum class PromptFormat {
     DIRECT,
     GEMMA,
     LLAMA,
-    MISTRAL
+    MISTRAL,
+    REASONING
 }

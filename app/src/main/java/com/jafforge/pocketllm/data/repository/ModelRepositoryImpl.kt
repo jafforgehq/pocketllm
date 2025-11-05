@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.onStart
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import androidx.core.content.edit
 
 @Singleton
 class ModelRepositoryImpl @Inject constructor(
@@ -106,43 +107,11 @@ class ModelRepositoryImpl @Inject constructor(
             }
         }
     }.flowOn(Dispatchers.IO)
-    
-    override suspend fun pauseDownload() {
-        // Get the currently downloading model and pause it
-        val downloads = workManagerDownloadManager.getAllActiveDownloads().first()
-        downloads.forEach { download ->
-            if (!download.isComplete && download.error == null) {
-                workManagerDownloadManager.pauseDownload(download.modelType)
-            }
-        }
-    }
-    
-    override suspend fun resumeDownload() {
-        // Get the paused model and resume it
-        val downloads = workManagerDownloadManager.getAllActiveDownloads().first()
-        downloads.forEach { download ->
-            if (download.isPaused) {
-                val authToken = if (download.modelType.requiresLicense) getHuggingFaceToken() else null
-                workManagerDownloadManager.resumeDownload(download.modelType, authToken)
-            }
-        }
-    }
-    
-    override suspend fun cancelDownload() {
-        // Cancel all active downloads
-        val downloads = workManagerDownloadManager.getAllActiveDownloads().first()
-        downloads.forEach { download ->
-            if (!download.isComplete) {
-                workManagerDownloadManager.cancelDownload(download.modelType)
-            }
-        }
-    }
-    
 
     override suspend fun selectModel(modelType: ModelType) {
-        sharedPreferences.edit()
-            .putString(KEY_SELECTED_MODEL, modelType.name)
-            .apply()
+        sharedPreferences.edit {
+            putString(KEY_SELECTED_MODEL, modelType.name)
+        }
         
         // Also update the settings repository so it shows in statistics
         settingsRepository.updateCurrentModel(modelType.displayName)

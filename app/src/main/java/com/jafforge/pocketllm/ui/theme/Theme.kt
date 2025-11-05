@@ -1,6 +1,5 @@
 package com.jafforge.pocketllm.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +49,7 @@ fun PocketLLMTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = PocketShapes,
         content = content
     )
 }

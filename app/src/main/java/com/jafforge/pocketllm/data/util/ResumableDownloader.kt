@@ -13,7 +13,6 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -240,7 +239,17 @@ class ResumableDownloader(private val context: Context) {
                     var totalBytesRead = resumeOffset
                     var lastEmittedProgress = 0
                     
-                    emit(DownloadResult.Progress(0))
+                    if (totalSize > 0) {
+                        val initialProgress = ((resumeOffset * 100) / totalSize).toInt().coerceIn(0, 99)
+                        if (isResume && initialProgress in 1..99) {
+                            emit(DownloadResult.Progress(initialProgress))
+                        } else {
+                            emit(DownloadResult.Progress(0))
+                        }
+                        lastEmittedProgress = initialProgress
+                    } else {
+                        emit(DownloadResult.Progress(0))
+                    }
                     
                     while (true) {
                         // Check if download is cancelled

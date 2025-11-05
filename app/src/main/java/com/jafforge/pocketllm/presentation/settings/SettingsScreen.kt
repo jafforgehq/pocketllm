@@ -1,5 +1,6 @@
 package com.jafforge.pocketllm.presentation.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -11,9 +12,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jafforge.pocketllm.R
+import com.jafforge.pocketllm.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,10 +30,13 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(stringResource(id = R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(id = R.string.settings_back)
+                        )
                     }
                 }
             )
@@ -40,12 +46,12 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
+                .padding(horizontal = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            contentPadding = PaddingValues(vertical = Spacing.lg)
         ) {
             item {
-                SettingsSection(title = "Appearance") {
+                SettingsSection(titleRes = R.string.settings_section_appearance) {
                     ThemeCard(
                         selectedTheme = uiState.selectedTheme,
                         onThemeSelected = viewModel::updateTheme
@@ -54,7 +60,7 @@ fun SettingsScreen(
             }
             
             item {
-                SettingsSection(title = "AI Settings") {
+                SettingsSection(titleRes = R.string.settings_section_ai) {
                     TemperatureCard(
                         temperature = uiState.temperature,
                         onTemperatureChanged = viewModel::updateTemperature
@@ -63,7 +69,7 @@ fun SettingsScreen(
             }
             
             item {
-                SettingsSection(title = "Advanced") {
+                SettingsSection(titleRes = R.string.settings_section_advanced) {
                     PowerUserToggleCard(
                         powerUserMode = uiState.powerUserMode,
                         onToggle = viewModel::updatePowerUserMode
@@ -86,7 +92,7 @@ fun SettingsScreen(
             }
             
             item {
-                SettingsSection(title = "Learn") {
+                SettingsSection(titleRes = R.string.settings_section_learn) {
                     EducationCard(
                         onNavigateToEducation = onNavigateToEducation
                     )
@@ -94,7 +100,7 @@ fun SettingsScreen(
             }
             
             item {
-                SettingsSection(title = "Model Info") {
+                SettingsSection(titleRes = R.string.settings_section_model_info) {
                     ModelStatsCard(
                         currentModel = uiState.currentModel,
                         totalTokens = uiState.totalTokensUsed,
@@ -108,16 +114,16 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsSection(
-    title: String,
+    @StringRes titleRes: Int,
     content: @Composable () -> Unit
 ) {
     Column {
         Text(
-            text = title,
+            text = stringResource(id = titleRes),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(bottom = Spacing.sm)
         )
         content()
     }
@@ -135,7 +141,7 @@ private fun ThemeCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(Spacing.lg)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -146,24 +152,29 @@ private fun ThemeCard(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(Spacing.md))
                 Text(
-                    text = "Theme",
+                    text = stringResource(id = R.string.settings_theme),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
             }
             
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.lg))
             
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 ThemeMode.values().forEach { theme ->
+                    val labelRes = when (theme) {
+                        ThemeMode.LIGHT -> R.string.settings_theme_light
+                        ThemeMode.DARK -> R.string.settings_theme_dark
+                        ThemeMode.SYSTEM -> R.string.settings_theme_system
+                    }
                     FilterChip(
                         onClick = { onThemeSelected(theme) },
-                        label = { Text(theme.displayName) },
+                        label = { Text(stringResource(id = labelRes)) },
                         selected = selectedTheme == theme,
                         modifier = Modifier.weight(1f)
                     )
@@ -185,7 +196,7 @@ private fun TemperatureCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(Spacing.lg)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -196,15 +207,15 @@ private fun TemperatureCard(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(Spacing.md))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Creativity",
+                        text = stringResource(id = R.string.settings_creativity),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "Controls response creativity in real-time",
+                        text = stringResource(id = R.string.settings_creativity_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -217,7 +228,7 @@ private fun TemperatureCard(
                 )
             }
             
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.lg))
             
             Column {
                 Slider(
@@ -232,12 +243,12 @@ private fun TemperatureCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Focused",
+                        text = stringResource(id = R.string.settings_focus_low),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Creative",
+                        text = stringResource(id = R.string.settings_focus_high),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -260,7 +271,7 @@ private fun ModelStatsCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(Spacing.lg)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -271,30 +282,34 @@ private fun ModelStatsCard(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(Spacing.md))
                 Text(
-                    text = "Statistics",
+                    text = stringResource(id = R.string.settings_model_stats),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
             }
             
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.lg))
             
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 StatRow(
-                    label = "Current Model",
-                    value = currentModel.ifEmpty { "None" }
+                    label = stringResource(id = R.string.settings_current_model),
+                    value = currentModel.ifEmpty { stringResource(id = R.string.settings_not_available) }
                 )
                 StatRow(
-                    label = "Total Tokens",
+                    label = stringResource(id = R.string.settings_total_tokens),
                     value = totalTokens.toString()
                 )
                 StatRow(
-                    label = "Avg Response Time",
-                    value = if (averageResponseTime > 0) "${averageResponseTime}ms" else "N/A"
+                    label = stringResource(id = R.string.settings_avg_response_time),
+                    value = if (averageResponseTime > 0) {
+                        stringResource(id = R.string.settings_ms, averageResponseTime)
+                    } else {
+                        stringResource(id = R.string.settings_not_available)
+                    }
                 )
             }
         }
@@ -336,7 +351,7 @@ private fun PowerUserToggleCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(Spacing.lg)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -347,15 +362,15 @@ private fun PowerUserToggleCard(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(Spacing.md))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Power User Mode",
+                        text = stringResource(id = R.string.settings_power_user),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "Enable advanced generation controls",
+                        text = stringResource(id = R.string.settings_power_user_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -386,7 +401,7 @@ private fun AdvancedSettingsCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(Spacing.lg)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -397,30 +412,30 @@ private fun AdvancedSettingsCard(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(Spacing.md))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Advanced Generation Settings",
+                        text = stringResource(id = R.string.settings_advanced_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "⚠️ These settings can significantly impact response quality",
+                        text = stringResource(id = R.string.settings_advanced_warning),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
                 TextButton(onClick = onResetDefaults) {
-                    Text("Reset")
+                    Text(stringResource(id = R.string.settings_reset))
                 }
             }
             
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(Spacing.lg))
             
             // TopK Slider
             AdvancedSlider(
-                title = "TopK",
-                description = "Number of top tokens to consider (1-100)",
+                title = stringResource(id = R.string.settings_top_k_title),
+                description = stringResource(id = R.string.settings_top_k_desc),
                 value = topK.toFloat(),
                 valueRange = 1f..100f,
                 steps = 99,
@@ -428,12 +443,12 @@ private fun AdvancedSettingsCard(
                 onValueChange = { onTopKChanged(it.toInt()) }
             )
             
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.md))
             
             // TopP Slider  
             AdvancedSlider(
-                title = "TopP",
-                description = "Nucleus sampling threshold (0.1-1.0)",
+                title = stringResource(id = R.string.settings_top_p_title),
+                description = stringResource(id = R.string.settings_top_p_desc),
                 value = topP,
                 valueRange = 0.1f..1.0f,
                 steps = 17,
@@ -441,12 +456,12 @@ private fun AdvancedSettingsCard(
                 onValueChange = onTopPChanged
             )
             
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.md))
             
             // Max Tokens Slider
             AdvancedSlider(
-                title = "Max Tokens",
-                description = "Maximum response length (256-2048)",
+                title = stringResource(id = R.string.settings_max_tokens_title),
+                description = stringResource(id = R.string.settings_max_tokens_desc),
                 value = maxTokens.toFloat(),
                 valueRange = 256f..2048f,
                 steps = 7, // 256, 512, 768, 1024, 1280, 1536, 1792, 2048
@@ -472,7 +487,7 @@ private fun EducationCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(Spacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -480,15 +495,15 @@ private fun EducationCard(
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Learn About AI",
+                    text = stringResource(id = R.string.settings_learn_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Understand models, parameters, and best practices",
+                    text = stringResource(id = R.string.settings_learn_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -538,7 +553,7 @@ private fun AdvancedSlider(
             )
         }
         
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.sm))
         
         Slider(
             value = value,

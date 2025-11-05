@@ -1,10 +1,19 @@
+@file:OptIn(FlowPreview::class)
+
 package com.jafforge.pocketllm.presentation.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -16,25 +25,43 @@ class SettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
+    private val topKState = MutableStateFlow(40)
+    private val topPState = MutableStateFlow(0.95f)
+    private val maxTokensState = MutableStateFlow(1024)
+
+    private val topKUpdates = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    private val topPUpdates = MutableSharedFlow<Float>(extraBufferCapacity = 1)
+    private val maxTokensUpdates = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+
     init {
+        viewModelScope.launch {
+            settingsRepository.getTopK().collect { topKState.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.getTopP().collect { topPState.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.getMaxTokens().collect { maxTokensState.value = it }
+        }
+
         viewModelScope.launch {
             combine(
                 combine(
                     settingsRepository.getThemeMode(),
                     settingsRepository.getTemperature(),
                     settingsRepository.getPowerUserMode(),
-                    settingsRepository.getTopK(),
-                    settingsRepository.getTopP()
-                ) { theme, temp, powerUser, topK, topP ->
-                    SettingsBasic(theme, temp, powerUser, topK, topP)
+                    topKState,
+                    topPState
+                ) { theme, temperature, powerUser, topK, topP ->
+                    SettingsBasic(theme, temperature, powerUser, topK, topP)
                 },
                 combine(
-                    settingsRepository.getMaxTokens(),
+                    maxTokensState,
                     settingsRepository.getCurrentModel(),
                     settingsRepository.getTotalTokensUsed(),
                     settingsRepository.getAverageResponseTime()
-                ) { maxTokens, model, tokens, responseTime ->
-                    SettingsStats(maxTokens, model, tokens, responseTime)
+                ) { maxTokens, currentModel, totalTokens, averageResponseTime ->
+                    SettingsStats(maxTokens, currentModel, totalTokens, averageResponseTime)
                 }
             ) { basic, stats ->
                 SettingsUiState(
@@ -51,6 +78,27 @@ class SettingsViewModel @Inject constructor(
             }.collect { newState ->
                 _uiState.value = newState
             }
+        }
+
+        viewModelScope.launch {
+            topKUpdates
+                .debounce(300)
+                .distinctUntilChanged()
+                .collect { settingsRepository.updateTopK(it) }
+        }
+
+        viewModelScope.launch {
+            topPUpdates
+                .debounce(300)
+                .distinctUntilChanged()
+                .collect { settingsRepository.updateTopP(it) }
+        }
+
+        viewModelScope.launch {
+            maxTokensUpdates
+                .debounce(300)
+                .distinctUntilChanged()
+                .collect { settingsRepository.updateMaxTokens(it) }
         }
     }
 
@@ -73,31 +121,38 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateTopK(topK: Int) {
-        viewModelScope.launch {
-            settingsRepository.updateTopK(topK)
-        }
+        topKState.value = topK
+        topKUpdates.tryEmit(topK)
     }
 
     fun updateTopP(topP: Float) {
-        viewModelScope.launch {
-            settingsRepository.updateTopP(topP)
-        }
+        topPState.value = topP
+        topPUpdates.tryEmit(topP)
     }
 
     fun updateMaxTokens(maxTokens: Int) {
-        viewModelScope.launch {
-            settingsRepository.updateMaxTokens(maxTokens)
-        }
+        maxTokensState.value = maxTokens
+        maxTokensUpdates.tryEmit(maxTokens)
     }
 
     fun resetAdvancedToDefaults() {
-        viewModelScope.launch {
-            settingsRepository.updateTopK(40)
-            settingsRepository.updateTopP(0.95f)
-            settingsRepository.updateMaxTokens(1024)
-        }
+        updateTopK(40)
+        updateTopP(0.95f)
+        updateMaxTokens(1024)
     }
 }
+
+data class SettingsUiState(
+    val selectedTheme: ThemeMode = ThemeMode.SYSTEM,
+    val temperature: Float = 0.7f,
+    val powerUserMode: Boolean = false,
+    val topK: Int = 40,
+    val topP: Float = 0.95f,
+    val maxTokens: Int = 1024,
+    val currentModel: String = "",
+    val totalTokensUsed: Int = 0,
+    val averageResponseTime: Int = 0
+)
 
 private data class SettingsBasic(
     val theme: ThemeMode,
@@ -112,16 +167,4 @@ private data class SettingsStats(
     val currentModel: String,
     val totalTokensUsed: Int,
     val averageResponseTime: Int
-)
-
-data class SettingsUiState(
-    val selectedTheme: ThemeMode = ThemeMode.SYSTEM,
-    val temperature: Float = 0.7f,
-    val powerUserMode: Boolean = false,
-    val topK: Int = 40,
-    val topP: Float = 0.95f,
-    val maxTokens: Int = 1024,
-    val currentModel: String = "",
-    val totalTokensUsed: Int = 0,
-    val averageResponseTime: Int = 0
 )

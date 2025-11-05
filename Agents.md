@@ -1,120 +1,214 @@
-Purpose
+# Repository Guidelines
 
-This file defines how the AndroidDev Agent should contribute to this project.
-All code must reflect the practices of a senior Android developer with 10+ years of experience, following Clean Architecture (CA), SOLID principles, and modern Android best practices.
-The goal is to maintain a clean, scalable, and testable Android codebase.
+## Project Structure & Module Organization
+The Android app lives in `app/`. Source is organized under `app/src/main/java/com/jafforge/pocketllm`, split into `data`, `domain`, and `presentation` layers plus supporting `di`, `service`, and `ui` packages. Jetpack Compose themes sit in `ui/theme`, and navigation flows live in `presentation/*`. Unit tests belong in `app/src/test`, instrumented tests in `app/src/androidTest`, and resources in `app/src/main/res`. Keep new utilities modular—prefer `data/<feature>` and `domain/<feature>` packages over monolith folders.
 
-AndroidDev Agent
+### Multi-module Structure (recommended as the app grows)
+- `core:ui` — shared Compose components, themes, design tokens
+- `core:common` — utils, result types, coroutines/dispatchers, annotations
+- `core:data` — shared networking, database, serialization, mappers
+- `core:domain` — pure Kotlin use cases & models
+- `feature:<name>` — per-feature modules (with their own data/domain/presentation)
+- `benchmark` / `baselineprofile` — performance tooling (optional but encouraged)
 
-Generates Kotlin-first Android code.
-
-Always apply Clean Architecture:
-
-Domain → business logic (use cases, entities, interfaces).
-
-Data → repositories, data sources, DTOs, mappers.
-
-Presentation → ViewModels, UI (Jetpack Compose).
-
-Enforces:
-
-MVVM or MVI for state management.
-
-Dependency injection with Hilt (or Koin if specified).
-
-Flow/StateFlow instead of LiveData for new code.
-
-Code must be:
-
-Idiomatic Kotlin (data classes, sealed classes, extension functions).
-
-Well-tested (unit tests, instrumentation tests, UI tests).
-
-Safe (null-safety, coroutine cancellation awareness, immutability).
-
-Always prefer Jetpack solutions over legacy libraries.
-
-Coding Standards
-
-Language: Kotlin (latest stable).
-
-Formatting: Enforced with ktlint and detekt.
-
-Naming: Follow Android/Kotlin style guide.
-
-Tests:
-
-Unit tests in test/ for domain and data.
-
-Instrumented tests in androidTest/.
-
-UI tests with Jetpack Compose Testing APIs.
-
-Error handling:
-
-Use Result<T> wrappers or sealed classes.
-
-No silent failures — propagate meaningful errors.
-
-Project Structure
-my-android-project/
-├── AGENTS.md
-├── README.md
-├── app/             # Application entry, DI setup
-├── core/            # Shared utilities, design system
-├── features/
-│   ├── auth/        # Example feature module
-│   ├── profile/
-│   └── ...
-├── data/            # Repository, API, DB
-├── domain/          # Use cases, entities, interfaces
-├── presentation/    # ViewModels, UI (Compose)
-└── build.gradle.kts
-
-Build & Test
-
-Build project:
-
-./gradlew assembleDebug
+**Example Feature Layout:**
+feature/awesome/
+└─ src/main/java/.../awesome/
+├─ data/ (repos, sources, dto)
+├─ domain/ (models, usecases, repo contracts)
+├─ presentation/
+│ ├─ AwesomeRoute.kt
+│ ├─ AwesomeScreen.kt
+│ ├─ AwesomeViewModel.kt
+│ └─ AwesomeUiState.kt
+└─ di/ (Hilt modules)
 
 
-Run all tests:
+---
 
-./gradlew test connectedCheck
+## Build, Test, and Development Commands
+- `./gradlew assembleDebug` — build debug APK (run before PRs)
+- `./gradlew test` — JVM unit tests in `app/src/test`
+- `./gradlew connectedCheck` — instrumented & Compose UI tests
+- `./gradlew ktlintCheck detekt` — lint & static analysis
+- `./gradlew lint` — optional Android Lint
+- `./gradlew koverXmlReport` — coverage (if Kover enabled)
+- `./gradlew :baselineprofile:connectedAndroidTest` — baseline profiles
 
+**Dev Tips:**
+- Use *Apply Changes* for Compose.
+- Run `./gradlew --stop` if Gradle hangs.
+- Manage memory in `gradle.properties`.
 
-Code must always pass:
+---
 
-✅ Build
+## Coding Style & Naming Conventions
+- Idiomatic Kotlin (4-space indentation, trailing commas allowed).
+- Immutable by default: use `val`, `data class`, `sealed` for results.
+- Use `Flow` / `StateFlow` for reactivity (no LiveData).
 
-✅ Unit + instrumented tests
+**Compose Guidelines:**
+- Composables in `PascalCase` (`SettingsScreen`, `ProfileCard`).
+- Stateless by default; one `state` parameter + callbacks.
+- Use `remember` only for UI logic, not data.
+- `Preview` functions: `Preview<Thing>` (light/dark/fontScale variants).
 
-✅ ktlint
+**DI & Layers:**
+- Hilt: interfaces in `domain`, implementations in `data`.
+- Scopes: `@Singleton` (app), `@ViewModelScoped` (presentation).
+- All strings, dimens, colors in `res/` — no literals in Compose.
 
-✅ detekt
+**File Naming:**
+`FooRepository`, `GetFooUseCase`, `FooDto`, `FooEntity`, `FooMapper`.  
+Extension files in `util/` or `presentation/util/`.
 
-Do’s & Don’ts
+---
 
-✅ Do
+## Testing Guidelines
+- Unit tests: use cases, mappers, repositories.
+- Compose UI tests: `createAndroidComposeRule`, assert semantics.
+- ViewModel tests: logic-focused, use `Turbine` for Flows.
+- Naming:
+    - Class → `<ClassName>Test`
+    - Function → ``shouldDo_WhenCondition()``
+- Prefer fakes over mocks; mockito only if unavoidable.
+- Ensure coverage of domain logic and DI graph.
 
-Apply Clean Architecture strictly.
+---
 
-Keep functions small, pure, and testable.
+## Commit & Pull Request Guidelines
+- Commit subjects: short, imperative (e.g., `Add offline cache`).
+- One logical concern per commit.
+- PRs include:
+    - Summary & reasoning
+    - Test evidence (`./gradlew test`, emulator results)
+    - Screenshots/recordings (for UI changes)
+    - Linked issues / breaking changes
 
-Use immutable data classes.
+**PR Size:** aim <400 lines net diff.
 
-Use coroutines + Flow/StateFlow.
+---
 
-Document assumptions in comments when needed.
+## Architecture & Agent Expectations
+- **Domain** — pure Kotlin (no Android imports).
+- **Data** — persistence & remote logic.
+- **Presentation** — MVVM/MVI + Compose UI.
+- Use Jetpack (Compose, WorkManager, Room).
+- Coroutines must be cancellation-safe.
+- Document non-obvious behavior; leave `TODO(username, date)` for follow-ups.
 
-❌ Don’t
+---
 
-Put business logic in Activities/Fragments.
+## UI/UX Principles (Compose-First)
+- **Minimal, beautiful, functional.**
+- Use a `core:ui` design system: typography, spacing, shapes, colors.
+- Components: `AppScaffold`, `PrimaryButton`, `SurfaceSection`, etc.
 
-Hardcode strings, dimensions, or colors (use resources).
+**Accessibility:**
+- Touch targets ≥ 48dp.
+- Add `contentDescription` & semantics.
+- Respect font scale and contrast.
 
-Bypass DI container with manual singletons.
+**Performance:**
+- Use `Lazy*` components, `derivedStateOf`, `rememberSaveable`.
+- Avoid deep `fillMaxSize()` hierarchies.
+- Prefer `Immutable`/`Stable` UI models.
 
-Use LiveData for new code (prefer Flow/StateFlow).
+**State & Navigation:**
+- One `UiState` per screen.
+- Routes as sealed classes in `presentation/navigation`.
 
-Commit secrets, tokens, or API keys.
+---
+
+## Networking, Caching, and Data
+- Retrofit/OkHttp or Ktor + Kotlinx Serialization.
+- Unified `Result` / `Either` for error handling.
+- Caching tiers: Memory → Disk (Room) → Network.
+- DTO ↔ Domain via mappers only.
+
+---
+
+## Concurrency & Coroutines
+- Inject `CoroutineDispatchers` via DI.
+- Use structured concurrency; no global scopes.
+- `runBlocking` only in tests.
+
+---
+
+## Logging, Telemetry, and Privacy
+- Minimal logging; no PII.
+- Centralized analytics interface.
+- Remote config + feature flags unified.
+- Collect only necessary data.
+
+---
+
+## Error Handling & UX
+- Map exceptions to domain errors.
+- User-facing errors = actionable messages.
+- Background tasks expose progress via WorkManager.
+
+---
+
+## Dependency & Version Management
+- Centralize in `libs.versions.toml`.
+- Incrementally upgrade Compose, Kotlin, AGP.
+- New libs require 1-page ADR in `docs/adr/`.
+
+---
+
+## Security & Secrets
+- No secrets in VCS.
+- Use `local.properties`, Gradle vars, or encrypted files.
+- Minimize ProGuard rules; scope tightly.
+
+---
+
+## Internationalization
+- All strings in resources; use `plurals`.
+- Short, clear copy; placeholders as `%1$s`.
+
+---
+
+## Performance & Baseline Profiles
+- Use a baseline profile module for startup optimization.
+- Use `macrobenchmark` for CI tests (optional).
+
+---
+
+## Branching, Versioning, and Releases
+- Branches: `main` (stable), `develop`, `feat/<name>`, `fix/<name>`.
+- Versioning: Semantic (`vX.Y.Z`).
+- Tag releases and maintain changelog.
+
+---
+
+## CI/CD Expectations
+- CI runs: assemble, test, detekt, ktlint, lint, UI tests.
+- Fail build on detekt/ktlint warnings.
+- Upload coverage reports (85%+ domain).
+
+---
+
+## Review Checklist
+- [ ] Clean Architecture respected
+- [ ] UI is Compose-first, minimal, accessible
+- [ ] No hardcoded strings/colors
+- [ ] DI scoped properly
+- [ ] Tests updated (domain/data/UI)
+- [ ] Lint/detekt/ktlint pass
+- [ ] Screenshots for UI changes
+- [ ] No secrets or PII
+- [ ] Typed & stable navigation args
+
+---
+
+## Non-Negotiables
+- **Always create awesome UI using Compose.**  
+  Clean, minimal, purposeful.
+- **Follow Clean Architecture.**  
+  Domain is pure; data interchangeable; presentation thin.
+- **Test behavior, not implementation.**
+- **Prefer clarity over cleverness.**
+
+> When in doubt: keep it simple, compose it beautifully, and respect the boundaries.

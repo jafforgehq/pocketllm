@@ -48,5 +48,14 @@ enum class ModelType(
         2,
         PromptFormat.DIRECT,
         true
+    ),
+
+    DEEPSEEK_R1_QWEN_1_5B_Q8(
+        "DeepSeek R1 Distill Qwen 1.5B (Q8)",
+        "deepseek_q8_ekv1280.task",
+        "https://huggingface.co/litert-community/DeepSeek-R1-Distill-Qwen-1.5B/resolve/main/deepseek_q8_ekv1280.task",
+        1850,
+        4,
+        PromptFormat.REASONING
     )
 }

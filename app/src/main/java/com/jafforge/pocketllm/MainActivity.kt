@@ -16,8 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import com.jafforge.pocketllm.data.permission.NotificationPermissionManager
@@ -31,6 +30,8 @@ import com.jafforge.pocketllm.presentation.navigation.PocketLLMNavigation
 import com.jafforge.pocketllm.presentation.navigation.Screen
 import com.jafforge.pocketllm.presentation.settings.ThemeMode
 import com.jafforge.pocketllm.ui.theme.PocketLLMTheme
+import com.jafforge.pocketllm.ui.theme.Spacing
+import com.jafforge.pocketllm.R
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -129,9 +130,9 @@ private fun LoadingScreen() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator()
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.lg))
             Text(
-                text = "Starting up...",
+                text = stringResource(id = R.string.loading_startup),
                 style = MaterialTheme.typography.bodyMedium
             )
         }

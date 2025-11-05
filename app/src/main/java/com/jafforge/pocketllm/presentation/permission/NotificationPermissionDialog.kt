@@ -1,18 +1,33 @@
 package com.jafforge.pocketllm.presentation.permission
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jafforge.pocketllm.R
+import com.jafforge.pocketllm.ui.theme.Spacing
 
 @Composable
 fun NotificationPermissionDialog(
@@ -30,46 +45,37 @@ fun NotificationPermissionDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
+                .padding(horizontal = Spacing.lg),
+            shape = RoundedCornerShape(Spacing.lg),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(horizontal = Spacing.xl, vertical = Spacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                // Icon
                 Icon(
                     imageVector = Icons.Default.Notifications,
                     contentDescription = null,
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(48.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Title
+
                 Text(
-                    text = "Enable Notifications",
+                    text = stringResource(id = R.string.model_picker_notification_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                // Description
+
                 Text(
-                    text = "PocketLLM needs notification permission to show download progress and ensure large model files download completely, even when the app is in the background.",
+                    text = stringResource(id = R.string.model_picker_notification_body),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                // Benefits
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -77,42 +83,39 @@ fun NotificationPermissionDialog(
                     )
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                     ) {
                         Text(
-                            text = "Why this helps:",
+                            text = stringResource(id = R.string.model_picker_notification_benefits),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "• Track download progress in real-time\n• Downloads continue when app is minimized\n• Get notified when models finish downloading",
+                            text = stringResource(id = R.string.model_picker_notification_benefits_list),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
-                
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                // Buttons
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     OutlinedButton(
                         onClick = onDenyClicked,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Not Now")
+                        Text(stringResource(id = R.string.model_picker_not_now))
                     }
-                    
+
                     Button(
                         onClick = onAllowClicked,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Allow")
+                        Text(stringResource(id = R.string.model_picker_allow))
                     }
                 }
             }

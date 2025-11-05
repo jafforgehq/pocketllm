@@ -76,7 +76,12 @@ class ModelPickerViewModel @Inject constructor(
             is ModelPickerAction.AllowNotificationPermission -> handleNotificationPermissionAllow(action.modelType)
             is ModelPickerAction.DenyNotificationPermission -> handleNotificationPermissionDeny(action.modelType)
             is ModelPickerAction.DismissNotificationPermissionDialog -> dismissNotificationPermissionDialog()
+            is ModelPickerAction.SetFilter -> setFilter(action.filter)
         }
+    }
+
+    private fun setFilter(filter: ModelFilter) {
+        _uiState.update { it.copy(selectedFilter = filter) }
     }
 
     private fun downloadModel(modelType: ModelType) {
@@ -354,7 +359,8 @@ data class ModelPickerUiState(
     val showTokenDialog: Boolean = false,
     val tokenDialogModel: ModelType? = null,
     val showNotificationPermissionDialog: Boolean = false,
-    val notificationPermissionDialogModel: ModelType? = null
+    val notificationPermissionDialogModel: ModelType? = null,
+    val selectedFilter: ModelFilter = ModelFilter.All
 )
 
 sealed class ModelPickerAction {
@@ -371,6 +377,7 @@ sealed class ModelPickerAction {
     data class AllowNotificationPermission(val modelType: ModelType) : ModelPickerAction()
     data class DenyNotificationPermission(val modelType: ModelType) : ModelPickerAction()
     object DismissNotificationPermissionDialog : ModelPickerAction()
+    data class SetFilter(val filter: ModelFilter) : ModelPickerAction()
 }
 
 sealed class ModelPickerUiEvent {
@@ -378,4 +385,10 @@ sealed class ModelPickerUiEvent {
     data class ShowError(val message: String) : ModelPickerUiEvent()
     data class ShowSuccess(val message: String) : ModelPickerUiEvent()
     data class RequestNotificationPermission(val modelType: ModelType) : ModelPickerUiEvent()
+}
+
+enum class ModelFilter {
+    All,
+    Downloaded,
+    Recommended
 }

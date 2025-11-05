@@ -1,34 +1,41 @@
 package com.jafforge.pocketllm.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Set of Material typography styles to start with
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
+private val defaultTypography = Typography()
+
+val Typography = defaultTypography.copy(
+    displaySmall = defaultTypography.displaySmall.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 40.sp
     ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
+    headlineMedium = defaultTypography.headlineMedium.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 36.sp
+    ),
+    titleMedium = defaultTypography.titleMedium.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodyLarge = defaultTypography.bodyLarge.copy(
+        fontFamily = FontFamily.SansSerif,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = defaultTypography.bodyMedium.copy(
+        fontFamily = FontFamily.SansSerif,
+        lineHeight = 22.sp
+    ),
+    labelLarge = defaultTypography.labelLarge.copy(
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.4.sp
+    ),
+    labelSmall = defaultTypography.labelSmall.copy(
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.4.sp
     )
-    */
 )

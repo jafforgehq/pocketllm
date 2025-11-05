@@ -12,12 +12,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jafforge.pocketllm.domain.model.ChatSession
+import com.jafforge.pocketllm.R
+import com.jafforge.pocketllm.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,8 +51,8 @@ fun ChatHistoryScreen(
     if (showDeleteAllDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAllDialog = false },
-            title = { Text("Clear All History") },
-            text = { Text("Are you sure you want to delete all chat history? This action cannot be undone.") },
+            title = { Text(stringResource(id = R.string.chat_history_clear_all)) },
+            text = { Text(stringResource(id = R.string.chat_history_clear_all_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -57,12 +60,12 @@ fun ChatHistoryScreen(
                         showDeleteAllDialog = false
                     }
                 ) {
-                    Text("Delete All")
+                    Text(stringResource(id = R.string.chat_history_delete_all))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteAllDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(id = R.string.chat_history_cancel))
                 }
             }
         )
@@ -71,24 +74,30 @@ fun ChatHistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Chat History") },
+                title = { Text(stringResource(id = R.string.chat_history_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(id = R.string.settings_back)
+                        )
                     }
                 },
                 actions = {
                     if (uiState.chatSessions.isNotEmpty()) {
                         Box {
                             IconButton(onClick = { showMenu = !showMenu }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = stringResource(id = R.string.chat_menu)
+                                )
                             }
                             DropdownMenu(
                                 expanded = showMenu,
                                 onDismissRequest = { showMenu = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Clear All History") },
+                                    text = { Text(stringResource(id = R.string.chat_history_clear_all)) },
                                     onClick = {
                                         showDeleteAllDialog = true
                                         showMenu = false
@@ -124,13 +133,13 @@ fun ChatHistoryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Error loading chat history",
+                            text = stringResource(id = R.string.chat_history_loading_error),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.error
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Spacing.sm))
                         Text(
-                            text = uiState.error ?: "Unknown error",
+                            text = uiState.error ?: stringResource(id = R.string.chat_history_loading_error),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -147,13 +156,13 @@ fun ChatHistoryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "No chat history yet",
+                            text = stringResource(id = R.string.chat_history_empty_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Spacing.sm))
                         Text(
-                            text = "Your conversations will appear here",
+                            text = stringResource(id = R.string.chat_history_empty_body),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -166,8 +175,8 @@ fun ChatHistoryScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     items(
                         items = uiState.chatSessions,
@@ -196,8 +205,8 @@ private fun ChatHistoryItem(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Chat") },
-            text = { Text("Are you sure you want to delete this chat? This action cannot be undone.") },
+            title = { Text(stringResource(id = R.string.chat_history_delete_chat)) },
+            text = { Text(stringResource(id = R.string.chat_history_delete_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -205,12 +214,12 @@ private fun ChatHistoryItem(
                         showDeleteDialog = false
                     }
                 ) {
-                    Text("Delete")
+                    Text(stringResource(id = R.string.chat_history_delete_all))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(id = R.string.chat_history_cancel))
                 }
             }
         )
@@ -219,13 +228,13 @@ private fun ChatHistoryItem(
     Card(
         onClick = onSessionClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(Spacing.md),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(Spacing.lg),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -240,7 +249,7 @@ private fun ChatHistoryItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Spacing.xs))
                 
                 Text(
                     text = session.preview,
@@ -250,10 +259,10 @@ private fun ChatHistoryItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Spacing.sm))
                 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     Text(
                         text = session.formattedDate,
@@ -262,7 +271,7 @@ private fun ChatHistoryItem(
                     )
                     
                     Text(
-                        text = "${session.messageCount} messages",
+                        text = stringResource(id = R.string.chat_history_messages, session.messageCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )

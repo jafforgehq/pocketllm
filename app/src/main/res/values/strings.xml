@@ -1,3 +1,176 @@
 <resources>
     <string name="app_name">PocketLLM</string>
+
+    <!-- Chat -->
+    <string name="chat_title">PocketLLM Chat</string>
+    <string name="chat_menu">Menu</string>
+    <string name="chat_menu_new">New chat</string>
+    <string name="chat_menu_change_model">Change model</string>
+    <string name="chat_menu_education">Educational hub</string>
+    <string name="chat_menu_history">Chat history</string>
+    <string name="chat_menu_settings">Settings</string>
+    <string name="chat_initializing_message">Getting ready\u2026</string>
+    <string name="chat_no_model_title">No AI model selected</string>
+    <string name="chat_no_model_body">Download and select a model to start chatting.</string>
+    <string name="chat_choose_model">Choose model</string>
+    <string name="chat_input_hint_ready">What\u2019s on your mind?</string>
+    <string name="chat_input_hint_select_model">Select a model to start chatting</string>
+    <string name="chat_send">Send message</string>
+    <string name="chat_thinking_indicator">%1$s\u202f%s</string>
+    <string name="chat_sender_you">You</string>
+    <string name="chat_sender_assistant">Assistant</string>
+    <string name="chat_typing_indicator">\u2022\u2022\u2022</string>
+    <string name="chat_message_time">%1$s</string>
+    <string name="chat_empty_title">Start a new conversation</string>
+    <string name="chat_empty_body">Ask a question or pick a starter idea below.</string>
+    <string name="chat_empty_suggestion_learn">Learn how on-device AI works</string>
+    <string name="chat_empty_suggestion_models">Pick a model to get started</string>
+
+    <!-- Loading -->
+    <string name="loading_startup">Starting up\u2026</string>
+
+    <!-- Model picker -->
+    <string name="model_picker_title">Models</string>
+    <string name="model_picker_back">Back</string>
+    <string name="model_picker_menu">Options</string>
+    <string name="model_picker_settings">Settings</string>
+    <string name="model_picker_loading">Loading available models\u2026</string>
+    <string name="model_picker_section_performance">High performance</string>
+    <string name="model_picker_section_performance_desc">Best quality responses; needs more resources.</string>
+    <string name="model_picker_section_efficient">Balanced &amp; efficient</string>
+    <string name="model_picker_section_efficient_desc">Optimized for speed and lower resource use.</string>
+    <plurals name="model_picker_models_count">
+        <item quantity="one">%1$d model</item>
+        <item quantity="other">%1$d models</item>
+    </plurals>
+    <string name="model_picker_status_download_failed">Download failed: %1$s</string>
+    <string name="model_picker_status_ready">Ready to use offline</string>
+    <string name="model_picker_status_downloading_preparing">Preparing download\u2026</string>
+    <string name="model_picker_status_downloading_progress">Downloading \u2022 %1$d%% completed</string>
+    <string name="model_picker_status_requires_ram">Requires %1$d\u00a0GB RAM</string>
+    <string name="model_picker_status_download_prompt">Download to use this model locally.</string>
+    <string name="model_picker_status_keep_open">Keep the app open for faster downloads.</string>
+    <string name="model_picker_show_details">Model details</string>
+    <string name="model_picker_hide_details">Hide details</string>
+    <string name="model_picker_license_hint">License required before download.</string>
+    <string name="model_picker_ram_warning">Your device reports less than %1$d\u00a0GB RAM.</string>
+    <string name="model_picker_ideal_for">Ideal for %1$s workloads.</string>
+    <string name="model_picker_size_label">%1$d\u202fMB</string>
+    <string name="model_picker_ram_label">%1$d\u00a0GB RAM</string>
+    <string name="model_picker_retry_download">Retry download</string>
+    <string name="model_picker_delete_file">Delete file</string>
+    <string name="model_picker_use_model">Use this model</string>
+    <string name="model_picker_switching">Switching\u2026</string>
+    <string name="model_picker_delete_model">Delete</string>
+    <string name="model_picker_download">Download</string>
+    <string name="model_picker_in_use">In use</string>
+    <string name="model_picker_license_required">License agreement required</string>
+    <string name="model_picker_license_body">Accept the %1$s model license before downloading.</string>
+    <string name="model_picker_license_accept">Accept &amp; download</string>
+    <string name="model_picker_cancel">Cancel</string>
+    <string name="model_picker_token_required">HuggingFace access token required</string>
+    <string name="model_picker_token_body">To download %1$s you need a HuggingFace access token.</string>
+    <string name="model_picker_token_label">Access token</string>
+    <string name="model_picker_token_instructions_title">How to get your token:</string>
+    <string name="model_picker_token_instructions">1. Visit huggingface.co\n2. Sign in\n3. Open Settings \u2192 Access Tokens\n4. Create a Read token\n5. Accept the model license\n6. Paste the token below</string>
+    <string name="model_picker_hide_instructions">Hide instructions</string>
+    <string name="model_picker_show_instructions">Show instructions</string>
+    <string name="model_picker_token_placeholder">hf_...</string>
+    <string name="model_picker_token_storage_hint">Tokens are stored securely and used only for downloads.</string>
+    <string name="model_picker_save_download">Save &amp; download</string>
+    <string name="model_picker_not_now">Not now</string>
+    <string name="model_picker_allow">Allow</string>
+    <string name="model_picker_notification_title">Enable notifications</string>
+    <string name="model_picker_notification_body">Stay informed about download progress and completion even while the app is in the background.</string>
+    <string name="model_picker_notification_benefits">Why this helps:</string>
+    <string name="model_picker_notification_benefits_list">Track progress in real time\nDownloads continue when minimized\nGet notified when models finish</string>
+    <string name="model_picker_empty_section">No models available in this category yet.</string>
+    <string name="model_picker_filter_all">All</string>
+    <string name="model_picker_filter_downloaded">Downloaded</string>
+    <string name="model_picker_filter_recommended">Recommended</string>
+    <string name="model_picker_active_model_title">Current model</string>
+    <string name="model_picker_active_model_none">No model selected</string>
+    <string name="model_picker_active_model_label">%1$s is active</string>
+    <string name="model_picker_active_model_subtitle">Switch models at any time.</string>
+    <string name="model_picker_filter_empty_all">No models available. Try refreshing later.</string>
+    <string name="model_picker_filter_empty_downloaded">Download a model to see it here.</string>
+    <string name="model_picker_filter_empty_recommended">No recommended models match this filter yet.</string>
+    <string name="model_picker_error_generic">Something went wrong. Try again shortly.</string>
+    <string name="model_picker_chip_recommended">Recommended</string>
+    <string name="model_picker_chip_active">Currently active</string>
+    <string name="model_picker_error_hint">You can retry or remove the partial file.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_ai">AI settings</string>
+    <string name="settings_section_advanced">Advanced</string>
+    <string name="settings_section_learn">Learn</string>
+    <string name="settings_section_model_info">Model info</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_system">Auto</string>
+    <string name="settings_creativity">Creativity</string>
+    <string name="settings_creativity_hint">Controls response creativity in real time.</string>
+    <string name="settings_focus_low">Focused</string>
+    <string name="settings_focus_high">Creative</string>
+    <string name="settings_power_user">Power user mode</string>
+    <string name="settings_power_user_hint">Enable advanced generation controls.</string>
+    <string name="settings_advanced_title">Advanced generation settings</string>
+    <string name="settings_advanced_warning">These settings can significantly impact response quality.</string>
+    <string name="settings_reset">Reset</string>
+    <string name="settings_top_k_title">Top K</string>
+    <string name="settings_top_k_desc">Number of top tokens to consider (1\u2013100).</string>
+    <string name="settings_top_p_title">Top P</string>
+    <string name="settings_top_p_desc">Nucleus sampling threshold (0.1\u20131.0).</string>
+    <string name="settings_max_tokens_title">Max tokens</string>
+    <string name="settings_max_tokens_desc">Maximum response length (256\u20132048).</string>
+    <string name="settings_learn_title">Learn about AI</string>
+    <string name="settings_learn_desc">Understand models, parameters, and best practices.</string>
+    <string name="settings_model_stats">Statistics</string>
+    <string name="settings_current_model">Current model</string>
+    <string name="settings_total_tokens">Total tokens</string>
+    <string name="settings_avg_response_time">Average response time</string>
+    <string name="settings_not_available">N/A</string>
+    <string name="settings_ms">%1$d\u202fms</string>
+
+    <!-- Chat history -->
+    <string name="chat_history_title">Chat history</string>
+    <string name="chat_history_clear_all">Clear all history</string>
+    <string name="chat_history_delete_all">Delete all</string>
+    <string name="chat_history_cancel">Cancel</string>
+    <string name="chat_history_clear_all_body">Delete every conversation? This can\u2019t be undone.</string>
+    <string name="chat_history_loading_error">Error loading chat history</string>
+    <string name="chat_history_empty_title">No chat history yet</string>
+    <string name="chat_history_empty_body">Your conversations will appear here.</string>
+    <string name="chat_history_delete_chat">Delete chat</string>
+    <string name="chat_history_delete_body">Delete this conversation? This can\u2019t be undone.</string>
+    <string name="chat_history_messages">%1$d messages</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_allow_notifications">Allow notifications</string>
+    <string name="onboarding_maybe_later">Maybe later</string>
+    <string name="onboarding_choose_model">Choose model</string>
+    <string name="onboarding_progress">%1$d/%2$d</string>
+    <string name="onboarding_permission_required">Notification permission required before we continue.</string>
+
+    <!-- Education -->
+    <string name="education_title">Learn about AI</string>
+    <string name="education_search_label">Search topics</string>
+    <string name="education_intro_title">Understand large language models</string>
+    <string name="education_intro_body">Learn how on-device models work, how to prompt them effectively, and the basics behind temperature, tokens, and privacy.</string>
+    <string name="education_results_count">%1$d topics</string>
+    <string name="education_result_time">Level: %1$s \u2022 %2$s</string>
+    <string name="education_module_reading">Estimated reading: %1$s \u2022 Level: %2$s</string>
+    <string name="education_example_prompt">Prompt: "%1$s"</string>
+    <string name="education_example_response">Model response: %1$s</string>
+    <string name="education_example_reasoning">Reasoning: %1$s</string>
+    <string name="education_tip_item">• %1$s</string>
+
+    <!-- Permission dialog -->
+    <string name="permission_not_now">Not now</string>
 </resources>

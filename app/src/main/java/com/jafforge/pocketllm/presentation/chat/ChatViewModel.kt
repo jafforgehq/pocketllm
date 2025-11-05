@@ -2,6 +2,7 @@ package com.jafforge.pocketllm.presentation.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jafforge.pocketllm.domain.exception.NoActiveModelException
 import com.jafforge.pocketllm.domain.model.ChatMessage
 import com.jafforge.pocketllm.domain.model.ChatSession
 import com.jafforge.pocketllm.domain.model.GenerationStats
@@ -43,35 +44,45 @@ class ChatViewModel @Inject constructor(
 
     private fun initializeChat() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isInitializing = true) }
-            
-            try {
-                val initialized = initializeChatUseCase()
-                if (initialized) {
-                    // Check if there's a pending session ID to load
+            _uiState.update { it.copy(isInitializing = true, error = null) }
+
+            initializeChatUseCase()
+                .onSuccess {
                     val pendingSessionId = sessionNavigationRepository.consumePendingSessionId()
-                    
+
                     if (pendingSessionId != null) {
-                        // Try to load the session from repository
                         val session = chatHistoryRepository.getChatSession(pendingSessionId)
                         if (session != null) {
                             loadSessionInternal(session)
                         } else {
-                            // Session not found (maybe deleted), show error and start new chat
                             _uiEvent.emit(ChatUiEvent.ShowError("Chat not found. It may have been deleted."))
                             startNewChat()
                         }
                     } else {
                         startNewChat()
                     }
-                } else {
-                    _uiState.update { it.copy(isInitializing = false) }
-                    _uiEvent.emit(ChatUiEvent.NavigateToModelPicker)
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isInitializing = false) }
-                _uiEvent.emit(ChatUiEvent.ShowError("Failed to initialize chat: ${e.message}"))
-            }
+                .onFailure { throwable ->
+                    _uiState.update {
+                        it.copy(
+                            isInitializing = false,
+                            isModelReady = false,
+                            error = throwable.message
+                        )
+                    }
+                    when (throwable) {
+                        is NoActiveModelException -> {
+                            _uiEvent.emit(ChatUiEvent.NavigateToModelPicker)
+                        }
+                        else -> {
+                            _uiEvent.emit(
+                                ChatUiEvent.ShowError(
+                                    throwable.message ?: "Failed to initialize chat."
+                                )
+                            )
+                        }
+                    }
+                }
         }
     }
 
@@ -292,7 +303,8 @@ class ChatViewModel @Inject constructor(
                 messages = session.messages,
                 isModelReady = true,
                 isGenerating = false,
-                isInitializing = false
+                isInitializing = false,
+                error = null
             )
         }
     }
@@ -319,7 +331,8 @@ class ChatViewModel @Inject constructor(
             it.copy(
                 isInitializing = false,
                 isModelReady = true,
-                messages = listOf(initialMessage)
+                messages = listOf(initialMessage),
+                error = null
             )
         }
         
