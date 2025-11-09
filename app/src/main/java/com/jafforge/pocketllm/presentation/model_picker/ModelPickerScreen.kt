@@ -1,6 +1,8 @@
 package com.jafforge.pocketllm.presentation.model_picker
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,28 +15,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -54,9 +54,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +70,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,6 +87,7 @@ import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.presentation.model_picker.ModelPickerAction.SetFilter
 import com.jafforge.pocketllm.presentation.permission.NotificationPermissionDialog
 import com.jafforge.pocketllm.presentation.model_picker.ModelFilter
+import com.jafforge.pocketllm.ui.theme.CornerRadii
 import com.jafforge.pocketllm.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,6 +122,7 @@ fun ModelPickerScreen(
         }
     }
     val hasResults = performanceModels.isNotEmpty() || efficientModels.isNotEmpty()
+    val qwenModel = uiState.models.firstOrNull { it.type == ModelType.QWEN_2_5_3B }
     val activeModel = uiState.models.firstOrNull { it.isSelected }
 
     LaunchedEffect(viewModel.uiEvent) {
@@ -192,6 +197,14 @@ fun ModelPickerScreen(
         ) {
             activeModel?.let { model ->
                 ActiveModelSummary(modelInfo = model)
+            }
+
+            qwenModel?.let {
+                RecommendedModelCallout(isDownloaded = it.isDownloaded)
+            }
+
+            if (!uiState.showLicensedModels) {
+                AdvancedModelsLockedHint(onOpenSettings = onNavigateToSettings)
             }
 
             FilterControls(
@@ -284,6 +297,82 @@ private fun ActiveModelSummary(modelInfo: ModelInfo) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun RecommendedModelCallout(isDownloaded: Boolean) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Star,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.model_picker_recommended_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (!isDownloaded) {
+                Text(
+                    text = stringResource(id = R.string.model_picker_status_download_prompt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdvancedModelsLockedHint(onOpenSettings: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.model_picker_advanced_models_locked),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            OutlinedButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text(text = stringResource(id = R.string.model_picker_go_to_settings))
+            }
         }
     }
 }
@@ -396,7 +485,7 @@ private fun ModernModelPicker(
     isSelectingModel: Boolean
 ) {
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         contentPadding = PaddingValues(bottom = Spacing.xl)
     ) {
         if (performanceModels.isNotEmpty()) {
@@ -443,71 +532,60 @@ private fun ModelCategorySection(
     isSelectingModel: Boolean,
     gradientColors: List<Color>
 ) {
-    Column {
-        // Category header
-        if (models.isNotEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.lg, vertical = Spacing.md)
-                        .heightIn(min = 56.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(
-                                brush = Brush.verticalGradient(gradientColors)
-                            )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(CornerRadii.md),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 1.dp
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(
+                        brush = Brush.horizontalGradient(gradientColors)
                     )
-                    Spacer(modifier = Modifier.width(Spacing.lg))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(Spacing.xs))
-                        Text(
-                            text = description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(Spacing.sm))
-                        Text(
-                            text = pluralStringResource(
-                                id = R.plurals.model_picker_models_count,
-                                count = models.size,
-                                models.size
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(Spacing.md))
-            
+            )
             Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                models.forEach { model ->
-                    EnhancedModelCard(
-                        modelInfo = model,
-                        onAction = onAction,
-                        isSelectingModel = isSelectingModel
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = pluralStringResource(
+                            id = R.plurals.model_picker_models_count,
+                            count = models.size,
+                            models.size
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    models.forEach { model ->
+                        EnhancedModelCard(
+                            modelInfo = model,
+                            onAction = onAction,
+                            isSelectingModel = isSelectingModel
+                        )
+                    }
                 }
             }
         }
@@ -523,30 +601,27 @@ private fun EnhancedModelCard(
 ) {
     var showDetails by rememberSaveable(modelInfo.type) { mutableStateOf(false) }
 
-    val containerColor = when {
-        modelInfo.isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        modelInfo.errorMessage != null -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
-        else -> MaterialTheme.colorScheme.surface
+    val targetContainerColor = when {
+        modelInfo.isSelected -> MaterialTheme.colorScheme.primaryContainer
+        modelInfo.errorMessage != null -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
     }
+    val containerColor by animateColorAsState(
+        targetValue = targetContainerColor,
+        label = "modelCardContainer"
+    )
 
-    val cardBorder = when {
-        modelInfo.isSelected -> CardDefaults.outlinedCardBorder().copy(
-            brush = Brush.linearGradient(
-                listOf(
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                )
-            ),
-            width = 2.dp
-        )
-        else -> null
+    val cardBorder = if (modelInfo.isSelected) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        null
     }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = cardBorder,
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
@@ -630,7 +705,7 @@ private fun EnhancedModelCard(
 
             Spacer(modifier = Modifier.height(Spacing.md))
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
             AnimatedVisibility(visible = showDetails) {
                 Column(
@@ -717,7 +792,7 @@ private fun HeaderSection(modelInfo: ModelInfo) {
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 if (modelInfo.isRecommended) {
-                    AssistChip(
+                    SuggestionChip(
                         onClick = { },
                         label = {
                             Text(
@@ -725,7 +800,7 @@ private fun HeaderSection(modelInfo: ModelInfo) {
                                 style = MaterialTheme.typography.labelSmall
                             )
                         },
-                        leadingIcon = {
+                        icon = {
                             Icon(
                                 Icons.Default.Star,
                                 contentDescription = null,
@@ -736,7 +811,7 @@ private fun HeaderSection(modelInfo: ModelInfo) {
                 }
 
                 if (modelInfo.isSelected) {
-                    AssistChip(
+                    SuggestionChip(
                         onClick = { },
                         label = {
                             Text(
@@ -744,16 +819,17 @@ private fun HeaderSection(modelInfo: ModelInfo) {
                                 style = MaterialTheme.typography.labelSmall
                             )
                         },
-                        leadingIcon = {
+                        icon = {
                             Icon(
                                 Icons.Default.CheckCircle,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp)
                             )
                         },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                            labelColor = MaterialTheme.colorScheme.primary
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            labelColor = MaterialTheme.colorScheme.primary,
+                            iconContentColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }

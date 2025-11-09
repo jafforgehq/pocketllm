@@ -67,12 +67,17 @@ fun SettingsScreen(
                     )
                 }
             }
-            
+
             item {
                 SettingsSection(titleRes = R.string.settings_section_advanced) {
                     PowerUserToggleCard(
                         powerUserMode = uiState.powerUserMode,
                         onToggle = viewModel::updatePowerUserMode
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.md))
+                    LicensedModelsToggleCard(
+                        enabled = uiState.showLicensedModels,
+                        onToggle = viewModel::updateShowLicensedModels
                     )
                 }
             }
@@ -253,6 +258,61 @@ private fun TemperatureCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LicensedModelsToggleCard(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(Spacing.md))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(id = R.string.settings_licensed_models_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.xs))
+                    Text(
+                        text = stringResource(id = R.string.settings_licensed_models_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle
+                )
+            }
+            if (!enabled) {
+                Text(
+                    text = stringResource(id = R.string.settings_licensed_models_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

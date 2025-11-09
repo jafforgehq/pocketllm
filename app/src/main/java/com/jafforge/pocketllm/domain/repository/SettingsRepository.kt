@@ -12,6 +12,9 @@ interface SettingsRepository {
     
     fun getPowerUserMode(): Flow<Boolean>
     suspend fun updatePowerUserMode(enabled: Boolean)
+
+    fun getShowLicensedModels(): Flow<Boolean>
+    suspend fun updateShowLicensedModels(enabled: Boolean)
     
     fun getTopK(): Flow<Int>
     suspend fun updateTopK(topK: Int)

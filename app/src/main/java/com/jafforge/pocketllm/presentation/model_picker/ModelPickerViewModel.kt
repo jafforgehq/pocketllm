@@ -8,6 +8,7 @@ import com.jafforge.pocketllm.data.permission.PermissionResultManager
 import com.jafforge.pocketllm.domain.model.ModelInfo
 import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ModelRepository
+import com.jafforge.pocketllm.domain.repository.SettingsRepository
 import com.jafforge.pocketllm.domain.usecase.DownloadModelUseCase
 import com.jafforge.pocketllm.domain.usecase.GetAvailableModelsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +22,7 @@ class ModelPickerViewModel @Inject constructor(
     private val getAvailableModelsUseCase: GetAvailableModelsUseCase,
     private val downloadModelUseCase: DownloadModelUseCase,
     private val modelRepository: ModelRepository,
+    private val settingsRepository: SettingsRepository,
     private val notificationPermissionManager: NotificationPermissionManager,
     private val permissionResultManager: PermissionResultManager
 ) : ViewModel() {
@@ -43,13 +45,39 @@ class ModelPickerViewModel @Inject constructor(
     private fun loadModels() {
         modelsJob?.cancel()
         modelsJob = viewModelScope.launch {
-            getAvailableModelsUseCase()
+            combine(
+                getAvailableModelsUseCase(),
+                settingsRepository.getShowLicensedModels()
+            ) { models, showLicensed ->
+                showLicensed to models
+            }
                 .catch { error ->
-                    _uiState.update { it.copy(error = error.message) }
+                    _uiState.update { it.copy(error = error.message, isLoading = false) }
                 }
-                .collect { models ->
-                    _uiState.update { it.copy(models = models, isLoading = false) }
+                .collect { (showLicensed, models) ->
+                    val visibleModels = filterModels(models, showLicensed)
+                    _uiState.update {
+                        it.copy(
+                            models = visibleModels,
+                            isLoading = false,
+                            showLicensedModels = showLicensed
+                        )
+                    }
                 }
+        }
+    }
+
+    private fun filterModels(models: List<ModelInfo>, showLicensed: Boolean): List<ModelInfo> {
+        val prioritized = if (showLicensed) {
+            models
+        } else {
+            models.filter { it.type == ModelType.QWEN_2_5_3B }
+        }
+        return prioritized.sortedBy { model ->
+            when (model.type) {
+                ModelType.QWEN_2_5_3B -> 0
+                else -> 1
+            }
         }
     }
     
@@ -360,7 +388,8 @@ data class ModelPickerUiState(
     val tokenDialogModel: ModelType? = null,
     val showNotificationPermissionDialog: Boolean = false,
     val notificationPermissionDialogModel: ModelType? = null,
-    val selectedFilter: ModelFilter = ModelFilter.All
+    val selectedFilter: ModelFilter = ModelFilter.All,
+    val showLicensedModels: Boolean = false
 )
 
 sealed class ModelPickerAction {

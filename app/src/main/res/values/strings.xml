@@ -68,6 +68,9 @@
     <string name="model_picker_license_body">Accept the %1$s model license before downloading.</string>
     <string name="model_picker_license_accept">Accept &amp; download</string>
     <string name="model_picker_cancel">Cancel</string>
+    <string name="model_picker_recommended_hint">Qwen2.5 3B is the recommended demo model. It runs fully on-device and does not require license tokens.</string>
+    <string name="model_picker_advanced_models_locked">Want more models? Enable the license lock toggle in Settings &gt; Advanced to download additional quantizations.</string>
+    <string name="model_picker_go_to_settings">Open settings</string>
     <string name="model_picker_token_required">HuggingFace access token required</string>
     <string name="model_picker_token_body">To download %1$s you need a HuggingFace access token.</string>
     <string name="model_picker_token_label">Access token</string>
@@ -118,6 +121,9 @@
     <string name="settings_focus_high">Creative</string>
     <string name="settings_power_user">Power user mode</string>
     <string name="settings_power_user_hint">Enable advanced generation controls.</string>
+    <string name="settings_licensed_models_title">Advanced models &amp; licenses</string>
+    <string name="settings_licensed_models_subtitle">Unlock extra quantizations and licensed downloads.</string>
+    <string name="settings_licensed_models_hint">Requires your own Hugging Face token. Tokens never leave the device.</string>
     <string name="settings_advanced_title">Advanced generation settings</string>
     <string name="settings_advanced_warning">These settings can significantly impact response quality.</string>
     <string name="settings_reset">Reset</string>

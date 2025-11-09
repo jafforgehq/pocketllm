@@ -23,6 +23,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val TEMPERATURE = floatPreferencesKey("temperature")
         val POWER_USER_MODE = booleanPreferencesKey("power_user_mode")
+        val SHOW_LICENSED_MODELS = booleanPreferencesKey("show_licensed_models")
         val TOP_K = intPreferencesKey("top_k")
         val TOP_P = floatPreferencesKey("top_p")
         val MAX_TOKENS = intPreferencesKey("max_tokens")
@@ -65,6 +66,18 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun updatePowerUserMode(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.POWER_USER_MODE] = enabled
+        }
+    }
+
+    override fun getShowLicensedModels(): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.SHOW_LICENSED_MODELS] ?: false
+        }
+    }
+
+    override suspend fun updateShowLicensedModels(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SHOW_LICENSED_MODELS] = enabled
         }
     }
 
