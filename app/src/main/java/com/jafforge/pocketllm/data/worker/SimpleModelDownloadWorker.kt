@@ -1,19 +1,16 @@
 package com.jafforge.pocketllm.data.worker
 
 import android.content.Context
-import android.content.pm.ServiceInfo
+import android.util.Log
 import androidx.work.CoroutineWorker
-import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.jafforge.pocketllm.data.util.DownloadError
-import com.jafforge.pocketllm.data.util.DownloadResult
-import com.jafforge.pocketllm.data.util.ResumableDownloader
-import com.jafforge.pocketllm.data.util.FileIntegrityVerifier
-import com.jafforge.pocketllm.domain.model.ModelType
-import com.jafforge.pocketllm.service.DownloadNotificationHelper
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 class SimpleModelDownloadWorker(
     context: Context,
@@ -21,169 +18,105 @@ class SimpleModelDownloadWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
-        const val KEY_MODEL_TYPE = "model_type"
+        const val KEY_DOWNLOAD_URL = "download_url"
+        const val KEY_FILE_NAME = "file_name"
         const val KEY_AUTH_TOKEN = "auth_token"
         const val KEY_PROGRESS = "progress"
         const val KEY_ERROR_MESSAGE = "error_message"
-        const val KEY_DOWNLOAD_COMPLETE = "download_complete"
-        
-        const val NOTIFICATION_ID = 2001
+        private const val BUFFER_SIZE = 32 * 1024
     }
 
-    override suspend fun doWork(): Result {
-        val modelTypeName = inputData.getString(KEY_MODEL_TYPE)
-            ?: return Result.failure(workDataOf(KEY_ERROR_MESSAGE to "Model type not provided"))
-        
-        val modelType = ModelType.entries.find { it.name == modelTypeName }
-            ?: return Result.failure(workDataOf(KEY_ERROR_MESSAGE to "Invalid model type: $modelTypeName"))
-        
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val downloadUrl = inputData.getString(KEY_DOWNLOAD_URL)
+            ?: return@withContext Result.failure(workDataOf(KEY_ERROR_MESSAGE to "Download URL not provided"))
+
+        val fileName = inputData.getString(KEY_FILE_NAME)
+            ?: return@withContext Result.failure(workDataOf(KEY_ERROR_MESSAGE to "File name not provided"))
+
         val authToken = inputData.getString(KEY_AUTH_TOKEN)
-        val destinationFile = File(applicationContext.filesDir, "models/${modelType.fileName}")
 
-        return try {
-            // Set initial progress
-            setProgress(
-                workDataOf(
-                    KEY_MODEL_TYPE to modelType.name,
-                    KEY_PROGRESS to 0
+        val modelsDir = File(applicationContext.filesDir, "models")
+        if (!modelsDir.exists()) {
+            modelsDir.mkdirs()
+        }
+
+        val destinationFile = File(modelsDir, fileName)
+        var connection: HttpURLConnection? = null
+
+        return@withContext try {
+            Log.d("SimpleModelDownloadWorker", "Starting download from: $downloadUrl")
+            setProgress(workDataOf(KEY_PROGRESS to 0))
+
+            val url = URL(downloadUrl)
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 30000
+            connection.readTimeout = 30000
+
+            authToken?.let {
+                connection.setRequestProperty("Authorization", "Bearer $it")
+            }
+
+            connection.connect()
+            Log.d("SimpleModelDownloadWorker", "Connected, response code: ${connection.responseCode}")
+
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                return@withContext Result.failure(
+                    workDataOf(KEY_ERROR_MESSAGE to "Server returned ${connection.responseCode}")
                 )
-            )
-            
-            // Set foreground info for long-running task
-            setForeground(createForegroundInfo(modelType, 0))
-            
-            val resumableDownloader = ResumableDownloader(applicationContext)
-            var finalResult: Result = Result.failure()
+            }
 
-            // Prefer stored SHA256 if available
-            val prefs = applicationContext.getSharedPreferences("pocket_llm_prefs", Context.MODE_PRIVATE)
-            val storedSha = prefs.getString("sha256_${modelType.name}", null)
+            var fileSize = connection.contentLength.toLong()
+            Log.d("SimpleModelDownloadWorker", "File size from server: $fileSize bytes")
 
-            resumableDownloader.downloadWithResume(
-                url = modelType.downloadUrl,
-                destinationFile = destinationFile,
-                authToken = if (modelType.requiresLicense) authToken else null,
-                expectedSizeMB = modelType.fileSizeMB,
-                expectedSha256 = storedSha ?: modelType.expectedSha256
-            ).collect { downloadResult ->
-                when (downloadResult) {
-                    is DownloadResult.Progress -> {
-                        // Update progress
-                        val progressData = workDataOf(
-                            KEY_MODEL_TYPE to modelType.name,
-                            KEY_PROGRESS to downloadResult.percentage
-                        )
-                        setProgress(progressData)
-                        
-                        // Update foreground notification
-                        setForeground(createForegroundInfo(modelType, downloadResult.percentage))
-                    }
-                    is DownloadResult.Success -> {
-                        // If no SHA was known beforehand, compute and persist it now for future validations
-                        if (storedSha.isNullOrBlank() && modelType.expectedSha256 == null) {
-                            try {
-                                val computed = FileIntegrityVerifier.computeSha256(destinationFile)
-                                prefs.edit().putString("sha256_${modelType.name}", computed).apply()
-                            } catch (_: Exception) { }
-                        }
-                        val successData = workDataOf(
-                            KEY_MODEL_TYPE to modelType.name,
-                            KEY_PROGRESS to 100,
-                            KEY_DOWNLOAD_COMPLETE to true
-                        )
-                        setProgress(successData)
-                        finalResult = Result.success(successData)
-                    }
-                    is DownloadResult.Error -> {
-                        val errorData = workDataOf(
-                            KEY_MODEL_TYPE to modelType.name,
-                            KEY_ERROR_MESSAGE to downloadResult.error.message,
-                            KEY_PROGRESS to 0
-                        )
-                        
-                        // Determine if we should retry based on error type
-                        finalResult = when (downloadResult.error) {
-                            is DownloadError.NetworkError -> {
-                                // Retry network errors
-                                Result.retry()
-                            }
-                            is DownloadError.ServerError -> {
-                                if (downloadResult.error.code in 500..599) {
-                                    // Retry server errors
-                                    Result.retry()
-                                } else {
-                                    // Don't retry client errors (4xx)
-                                    Result.failure(errorData)
-                                }
-                            }
-                            is DownloadError.FileSystemError -> {
-                                // Don't retry file system errors
-                                Result.failure(errorData)
-                            }
-                            is DownloadError.IntegrityError -> {
-                                // Don't retry integrity errors - file is corrupted
-                                Result.failure(errorData)
-                            }
-                            is DownloadError.UnknownError -> {
-                                // Retry unknown errors once
-                                if (runAttemptCount < 2) {
-                                    Result.retry()
-                                } else {
-                                    Result.failure(errorData)
-                                }
+            // If server doesn't provide content length, get it from input data
+            if (fileSize <= 0) {
+                val expectedSizeMB = inputData.getInt("expected_size_mb", 0)
+                if (expectedSizeMB > 0) {
+                    fileSize = expectedSizeMB * 1024L * 1024L
+                    Log.d("SimpleModelDownloadWorker", "Using expected file size: $fileSize bytes")
+                }
+            }
+
+            var downloadedSize = 0L
+            var lastReportedProgress = 0
+
+            connection.inputStream.use { input ->
+                FileOutputStream(destinationFile).use { output ->
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    var bytesRead: Int
+
+                    while (input.read(buffer).also { bytesRead = it } != -1) {
+                        output.write(buffer, 0, bytesRead)
+                        downloadedSize += bytesRead
+
+                        if (fileSize > 0) {
+                            val currentProgress = ((downloadedSize * 100) / fileSize).toInt().coerceAtMost(99)
+                            if (currentProgress > lastReportedProgress) {
+                                lastReportedProgress = currentProgress
+                                setProgress(workDataOf(KEY_PROGRESS to currentProgress))
+                                Log.d("SimpleModelDownloadWorker", "Progress: $currentProgress% ($downloadedSize / $fileSize)")
                             }
                         }
-                    }
-                    is DownloadResult.Paused -> {
-                        // Update UI to show paused state
-                        setProgress(
-                            workDataOf(
-                                KEY_MODEL_TYPE to modelType.name,
-                                KEY_PROGRESS to -1
-                            )
-                        ) // -1 indicates paused
-                    }
-                    is DownloadResult.Resumed -> {
-                        // Resume progress updates
-                        // Will be handled by next Progress update
                     }
                 }
             }
-            
-            finalResult
-            
+
+            Log.d("SimpleModelDownloadWorker", "Download complete")
+
+            Result.success(workDataOf(KEY_PROGRESS to 100))
+
         } catch (e: Exception) {
-            val errorData = workDataOf(
-                KEY_MODEL_TYPE to modelType.name,
-                KEY_ERROR_MESSAGE to (e.message ?: "Unknown error occurred"),
-                KEY_PROGRESS to 0
+            Log.e("SimpleModelDownloadWorker", "Download failed", e)
+            if (destinationFile.exists()) {
+                destinationFile.delete()
+            }
+
+            Result.failure(
+                workDataOf(KEY_ERROR_MESSAGE to (e.message ?: "Download failed"))
             )
-            Result.failure(errorData)
-        }
-    }
-    
-    override suspend fun getForegroundInfo(): ForegroundInfo {
-        val modelTypeName = inputData.getString(KEY_MODEL_TYPE) ?: "Unknown Model"
-        val modelType = ModelType.entries.find { it.name == modelTypeName }
-        return createForegroundInfo(modelType, 0)
-    }
-    
-    private fun createForegroundInfo(modelType: ModelType?, progress: Int): ForegroundInfo {
-        val notificationHelper = DownloadNotificationHelper(applicationContext)
-        val notification = notificationHelper.createDownloadNotification(
-            modelName = modelType?.displayName ?: "Unknown Model",
-            progress = progress,
-            notificationId = NOTIFICATION_ID
-        )
-        
-        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            ForegroundInfo(
-                NOTIFICATION_ID, 
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
+        } finally {
+            connection?.disconnect()
         }
     }
 }

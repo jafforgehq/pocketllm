@@ -1,12 +1,10 @@
 package com.jafforge.pocketllm.presentation.onboarding
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jafforge.pocketllm.data.permission.NotificationPermissionManager
-import com.jafforge.pocketllm.data.permission.NotificationPermissionResult
-import com.jafforge.pocketllm.data.permission.PermissionResultManager
-import com.jafforge.pocketllm.data.repository.OnboardingRepository
-import com.jafforge.pocketllm.domain.repository.DeviceRepository
+import com.jafforge.pocketllm.domain.model.ModelType
+import com.jafforge.pocketllm.domain.repository.ModelRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -14,10 +12,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
-    private val onboardingRepository: OnboardingRepository,
-    private val permissionResultManager: PermissionResultManager,
-    private val notificationPermissionManager: NotificationPermissionManager,
-    private val deviceRepository: DeviceRepository
+    private val modelRepository: ModelRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
@@ -25,86 +20,84 @@ class OnboardingViewModel @Inject constructor(
 
     private val _uiEvent = MutableSharedFlow<OnboardingUiEvent>()
     val uiEvent: SharedFlow<OnboardingUiEvent> = _uiEvent.asSharedFlow()
-    
-    init {
-        // Build pages based on device + permission state
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val hasPermission = notificationPermissionManager.hasNotificationPermission()
-            val asked = onboardingRepository.wasNotificationPermissionAsked()
-            val capability = deviceRepository.getDeviceCapability()
-            val recommended = capability.getRecommendedModel().displayName
 
-            val base = OnboardingData.pages
-            val filtered = base.filterNot { page ->
-                page.isPermissionStep && (hasPermission || asked)
-            }.map { page ->
-                if (page.title == "Choose Your AI Model") {
-                    page.copy(recommended = "Best for your device: $recommended")
-                } else page
-            }
-            _uiState.update { it.copy(isLoading = false, pages = filtered) }
-        }
-        observePermissionResults()
+    fun onHfTokenChanged(token: String) {
+        _uiState.update { it.copy(hfToken = token) }
     }
 
-    fun onAction(action: OnboardingAction) {
-        when (action) {
-            OnboardingAction.RequestNotificationPermission -> {
-                viewModelScope.launch {
-                    _uiEvent.emit(OnboardingUiEvent.RequestNotificationPermission)
-                }
-            }
-            OnboardingAction.Complete -> {
-                completeOnboarding()
-            }
+    fun onDownloadClick() {
+        Log.d("OnboardingViewModel", "onDownloadClick called")
+        if (_uiState.value.isDownloading) {
+            Log.d("OnboardingViewModel", "Already downloading, ignoring")
+            return
         }
-    }
-    
-    private fun observePermissionResults() {
+
         viewModelScope.launch {
-            permissionResultManager.permissionResults.collect { event ->
-                when (event.result) {
-                    NotificationPermissionResult.GRANTED -> {
-                        onboardingRepository.setNotificationPermissionGranted(true)
-                        onboardingRepository.setNotificationPermissionAsked(true)
-                        // Continue to next page after permission granted
-                        _uiEvent.emit(OnboardingUiEvent.ContinueToNextPage)
+            Log.d("OnboardingViewModel", "Starting download process")
+            val token = _uiState.value.hfToken.trim()
+
+            if (token.isEmpty()) {
+                _uiState.update { it.copy(error = "HuggingFace API key is required for this model") }
+                return@launch
+            }
+
+            if (!isValidHfToken(token)) {
+                _uiState.update { it.copy(error = "Invalid HuggingFace token format") }
+                return@launch
+            }
+
+            modelRepository.setHuggingFaceToken(token)
+
+            _uiState.update {
+                it.copy(
+                    isDownloading = true,
+                    downloadProgress = 0,
+                    error = null
+                )
+            }
+
+            modelRepository.downloadModel().collect { result ->
+                result.fold(
+                    onSuccess = { progress ->
+                        Log.d("OnboardingViewModel", "Download progress: $progress%")
+                        if (progress == 100) {
+                            _uiState.update {
+                                it.copy(
+                                    isDownloading = false,
+                                    downloadProgress = 100
+                                )
+                            }
+                            _uiEvent.emit(OnboardingUiEvent.NavigateToChat)
+                        } else {
+                            _uiState.update { it.copy(downloadProgress = progress) }
+                        }
+                    },
+                    onFailure = { error ->
+                        Log.e("OnboardingViewModel", "Download failed: ${error.message}")
+                        _uiState.update {
+                            it.copy(
+                                isDownloading = false,
+                                error = "Download failed: ${error.message}",
+                                downloadProgress = 0
+                            )
+                        }
                     }
-                    NotificationPermissionResult.DENIED -> {
-                        onboardingRepository.setNotificationPermissionGranted(false)
-                        onboardingRepository.setNotificationPermissionAsked(true)
-                        // Continue to next page even if denied
-                        _uiEvent.emit(OnboardingUiEvent.ContinueToNextPage)
-                    }
-                    NotificationPermissionResult.NOT_REQUESTED -> {
-                        // Do nothing
-                    }
-                }
+                )
             }
         }
     }
-    
-    private fun completeOnboarding() {
-        viewModelScope.launch {
-            onboardingRepository.setOnboardingCompleted(true)
-            _uiEvent.emit(OnboardingUiEvent.NavigateToModelPicker)
-        }
-    }
+
+    private fun isValidHfToken(token: String): Boolean =
+        token.startsWith("hf_") && token.length > 10
 }
 
 data class OnboardingUiState(
-    val isLoading: Boolean = false,
-    val pages: List<OnboardingPage> = emptyList()
+    val hfToken: String = "",
+    val isDownloading: Boolean = false,
+    val downloadProgress: Int = 0,
+    val error: String? = null
 )
 
-sealed class OnboardingAction {
-    object RequestNotificationPermission : OnboardingAction()
-    object Complete : OnboardingAction()
-}
-
 sealed class OnboardingUiEvent {
-    object RequestNotificationPermission : OnboardingUiEvent()
-    object NavigateToModelPicker : OnboardingUiEvent()
-    object ContinueToNextPage : OnboardingUiEvent()
+    object NavigateToChat : OnboardingUiEvent()
 }
