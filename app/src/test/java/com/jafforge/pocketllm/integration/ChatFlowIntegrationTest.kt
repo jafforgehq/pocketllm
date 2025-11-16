@@ -6,12 +6,15 @@ import androidx.test.core.app.ApplicationProvider
 import com.jafforge.pocketllm.data.manager.WorkManagerDownloadManager
 import com.jafforge.pocketllm.data.repository.ChatRepositoryImpl
 import com.jafforge.pocketllm.data.repository.ModelRepositoryImpl
+import com.jafforge.pocketllm.data.repository.SettingsRepository
+import com.jafforge.pocketllm.domain.model.ModelSettings
 import com.jafforge.pocketllm.domain.repository.ChatRepository
 import com.jafforge.pocketllm.domain.repository.ModelRepository
 import com.jafforge.pocketllm.domain.usecase.InitializeChatUseCase
 import com.jafforge.pocketllm.domain.usecase.SendMessageUseCase
 import com.jafforge.pocketllm.presentation.chat.ChatViewModel
 import io.mockk.*
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -36,6 +39,7 @@ class ChatFlowIntegrationTest {
     private lateinit var modelRepository: ModelRepository
     private lateinit var initializeChatUseCase: InitializeChatUseCase
     private lateinit var sendMessageUseCase: SendMessageUseCase
+    private lateinit var settingsRepository: SettingsRepository
     private lateinit var viewModel: ChatViewModel
     private val testDispatcher = StandardTestDispatcher()
 
@@ -49,6 +53,8 @@ class ChatFlowIntegrationTest {
 
         modelRepository = ModelRepositoryImpl(context, sharedPreferences, workManagerDownloadManager)
         chatRepository = ChatRepositoryImpl(context, modelRepository)
+        settingsRepository = mockk(relaxed = true)
+        every { settingsRepository.settings } returns flowOf(ModelSettings.DEFAULT)
 
         // Create real use cases
         initializeChatUseCase = InitializeChatUseCase(chatRepository)
@@ -64,7 +70,7 @@ class ChatFlowIntegrationTest {
     @Test
     fun `full flow - initialization fails gracefully when model not found`() = runTest(testDispatcher) {
         // Given - no model file exists
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
 
         // When
         testDispatcher.scheduler.advanceUntilIdle()
@@ -139,7 +145,7 @@ class ChatFlowIntegrationTest {
     @Test
     fun `ViewModel initializes with correct default state`() = runTest(testDispatcher) {
         // Given/When
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Then - verify initial state
@@ -152,7 +158,7 @@ class ChatFlowIntegrationTest {
     @Test
     fun `ViewModel handles clear chat action correctly`() = runTest(testDispatcher) {
         // Given
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testDispatcher.scheduler.advanceUntilIdle()
 
         // When - clear chat

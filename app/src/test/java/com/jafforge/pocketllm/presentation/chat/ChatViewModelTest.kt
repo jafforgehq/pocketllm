@@ -1,7 +1,10 @@
 package com.jafforge.pocketllm.presentation.chat
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import com.jafforge.pocketllm.data.repository.SettingsRepository
+import com.jafforge.pocketllm.domain.model.ModelSettings
 import com.jafforge.pocketllm.domain.repository.ChatRepository
+import com.jafforge.pocketllm.domain.repository.GenerationResult
 import com.jafforge.pocketllm.domain.usecase.InitializeChatUseCase
 import com.jafforge.pocketllm.domain.usecase.SendMessageUseCase
 import io.mockk.*
@@ -26,6 +29,7 @@ class ChatViewModelTest {
     private lateinit var chatRepository: ChatRepository
     private lateinit var initializeChatUseCase: InitializeChatUseCase
     private lateinit var sendMessageUseCase: SendMessageUseCase
+    private lateinit var settingsRepository: SettingsRepository
     private lateinit var viewModel: ChatViewModel
 
     @Before
@@ -35,6 +39,8 @@ class ChatViewModelTest {
         chatRepository = mockk(relaxed = true)
         initializeChatUseCase = mockk()
         sendMessageUseCase = mockk()
+        settingsRepository = mockk(relaxed = true)
+        every { settingsRepository.settings } returns flowOf(ModelSettings.DEFAULT)
     }
 
     @After
@@ -49,7 +55,7 @@ class ChatViewModelTest {
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
 
         // When
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // Then
@@ -67,7 +73,7 @@ class ChatViewModelTest {
         coEvery { initializeChatUseCase() } returns Result.failure(Exception(errorMessage))
 
         // When
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // Then
@@ -81,9 +87,9 @@ class ChatViewModelTest {
     fun `sendMessage adds user message to state`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("AI response")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("AI response", 1000L, 50))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -99,9 +105,9 @@ class ChatViewModelTest {
     fun `sendMessage adds AI response to state`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("AI response")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("AI response", 1000L, 50))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -118,9 +124,9 @@ class ChatViewModelTest {
     fun `sendMessage trims whitespace from user input`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("Response")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("Response", 1000L, 50))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -137,7 +143,7 @@ class ChatViewModelTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -153,9 +159,9 @@ class ChatViewModelTest {
     fun `sendMessage ignores new messages while generating`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("Response")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("Response", 1000L, 50))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When - send first message
@@ -174,9 +180,9 @@ class ChatViewModelTest {
     fun `sendMessage sets isGenerating to true during generation`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("Long response with many words")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("Long response with many words", 1500L, 75))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -191,9 +197,9 @@ class ChatViewModelTest {
     fun `sendMessage sets isGenerating to false after generation completes`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("Response")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("Response", 1000L, 50))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -210,7 +216,7 @@ class ChatViewModelTest {
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
         coEvery { sendMessageUseCase(any()) } throws Exception("Generation failed")
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -228,9 +234,9 @@ class ChatViewModelTest {
     fun `clearChat removes all messages`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("Response")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("Response", 1000L, 50))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         viewModel.onAction(ChatAction.SendMessage("Hello"))
@@ -248,7 +254,7 @@ class ChatViewModelTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // Then - verify ViewModel was created successfully
@@ -263,7 +269,7 @@ class ChatViewModelTest {
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
 
         // When
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
 
         // Then (before initialization completes)
         val state = viewModel.uiState.value
@@ -276,10 +282,10 @@ class ChatViewModelTest {
     fun `messages are added in correct order`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase("First") } returns flowOf("Response one")
-        coEvery { sendMessageUseCase("Second") } returns flowOf("Response two")
+        coEvery { sendMessageUseCase("First") } returns flowOf(GenerationResult("Response one", 1000L, 50))
+        coEvery { sendMessageUseCase("Second") } returns flowOf(GenerationResult("Response two", 1000L, 50))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
@@ -304,9 +310,9 @@ class ChatViewModelTest {
     fun `AI message is marked as complete after streaming finishes`() = runTest {
         // Given
         coEvery { initializeChatUseCase() } returns Result.success(Unit)
-        coEvery { sendMessageUseCase(any()) } returns flowOf("Complete response")
+        coEvery { sendMessageUseCase(any()) } returns flowOf(GenerationResult("Complete response", 1200L, 60))
 
-        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase)
+        viewModel = ChatViewModel(chatRepository, initializeChatUseCase, sendMessageUseCase, settingsRepository)
         testScheduler.advanceUntilIdle()
 
         // When
