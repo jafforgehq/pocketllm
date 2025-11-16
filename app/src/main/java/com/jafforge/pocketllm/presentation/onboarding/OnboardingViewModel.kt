@@ -1,9 +1,7 @@
 package com.jafforge.pocketllm.presentation.onboarding
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jafforge.pocketllm.domain.model.ModelType
 import com.jafforge.pocketllm.domain.repository.ModelRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -26,14 +24,11 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun onDownloadClick() {
-        Log.d("OnboardingViewModel", "onDownloadClick called")
         if (_uiState.value.isDownloading) {
-            Log.d("OnboardingViewModel", "Already downloading, ignoring")
             return
         }
 
         viewModelScope.launch {
-            Log.d("OnboardingViewModel", "Starting download process")
             val token = _uiState.value.hfToken.trim()
 
             if (token.isEmpty()) {
@@ -59,7 +54,6 @@ class OnboardingViewModel @Inject constructor(
             modelRepository.downloadModel().collect { result ->
                 result.fold(
                     onSuccess = { progress ->
-                        Log.d("OnboardingViewModel", "Download progress: $progress%")
                         if (progress == 100) {
                             _uiState.update {
                                 it.copy(
@@ -73,7 +67,6 @@ class OnboardingViewModel @Inject constructor(
                         }
                     },
                     onFailure = { error ->
-                        Log.e("OnboardingViewModel", "Download failed: ${error.message}")
                         _uiState.update {
                             it.copy(
                                 isDownloading = false,

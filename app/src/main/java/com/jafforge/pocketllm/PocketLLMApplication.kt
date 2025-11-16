@@ -19,8 +19,5 @@ class PocketLLMApplication : Application(), Configuration.Provider {
     
     override fun onCreate() {
         super.onCreate()
-        
-        // WorkManager initialization is handled automatically via Configuration.Provider
-        println("PocketLLM Application started with WorkManager support")
     }
 }

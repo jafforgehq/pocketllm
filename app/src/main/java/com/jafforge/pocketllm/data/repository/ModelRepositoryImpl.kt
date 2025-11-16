@@ -60,25 +60,36 @@ class ModelRepositoryImpl @Inject constructor(
         )
 
         if (!integrityResult.isValid) {
+            Log.w("ModelRepositoryImpl", "File integrity check failed: ${integrityResult.errorMessage}")
+
+            // Delete file if it's clearly corrupted (too small)
             val minimalValidSizeBytes = 50L * 1024 * 1024
             if (modelFile.length() < minimalValidSizeBytes) {
+                Log.w("ModelRepositoryImpl", "Deleting corrupted file (size: ${modelFile.length()} bytes)")
                 modelFile.delete()
                 return false
             }
+
+            // For hash mismatches or size issues, log warning but allow use
+            // This prevents breaking existing installations
+            Log.w("ModelRepositoryImpl", "Model file has integrity issues but is large enough to attempt use")
         }
 
+        // If no checksum is provided, compute and save it for future verification
         if (expectedSha.isNullOrBlank()) {
             try {
                 val computed = FileIntegrityVerifier.computeSha256(modelFile)
                 saveSha256(computed)
-            } catch (_: Exception) { }
+                Log.d("ModelRepositoryImpl", "SHA256 checksum computed and saved")
+            } catch (e: Exception) {
+                Log.e("ModelRepositoryImpl", "Failed to compute SHA256 checksum", e)
+            }
         }
 
         return true
     }
 
     override suspend fun downloadModel(): Flow<Result<Int>> = flow {
-        Log.d("ModelRepositoryImpl", "downloadModel called")
         if (!isNetworkAvailable()) {
             Log.e("ModelRepositoryImpl", "No network connection")
             emit(Result.failure(Exception("No network connection")))
@@ -86,7 +97,6 @@ class ModelRepositoryImpl @Inject constructor(
         }
 
         val authToken = getHuggingFaceToken()
-        Log.d("ModelRepositoryImpl", "Starting download: URL=${ModelType.DOWNLOAD_URL}, fileName=${ModelType.FILE_NAME}, hasToken=${authToken != null}")
 
         workManagerDownloadManager.startSingleModelDownload(
             url = ModelType.DOWNLOAD_URL,
@@ -95,9 +105,7 @@ class ModelRepositoryImpl @Inject constructor(
             expectedSizeMB = ModelType.FILE_SIZE_MB
         )
 
-        Log.d("ModelRepositoryImpl", "Collecting progress updates")
         workManagerDownloadManager.getSingleModelProgress().collect { progress ->
-            Log.d("ModelRepositoryImpl", "Progress update: progress=${progress?.progress}, isComplete=${progress?.isComplete}, error=${progress?.error}")
             when {
                 progress == null -> emit(Result.success(0))
                 progress.error != null -> emit(Result.failure(Exception(progress.error)))

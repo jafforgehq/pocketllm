@@ -44,7 +44,6 @@ class SimpleModelDownloadWorker(
         var connection: HttpURLConnection? = null
 
         return@withContext try {
-            Log.d("SimpleModelDownloadWorker", "Starting download from: $downloadUrl")
             setProgress(workDataOf(KEY_PROGRESS to 0))
 
             val url = URL(downloadUrl)
@@ -58,7 +57,6 @@ class SimpleModelDownloadWorker(
             }
 
             connection.connect()
-            Log.d("SimpleModelDownloadWorker", "Connected, response code: ${connection.responseCode}")
 
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 return@withContext Result.failure(
@@ -67,14 +65,12 @@ class SimpleModelDownloadWorker(
             }
 
             var fileSize = connection.contentLength.toLong()
-            Log.d("SimpleModelDownloadWorker", "File size from server: $fileSize bytes")
 
             // If server doesn't provide content length, get it from input data
             if (fileSize <= 0) {
                 val expectedSizeMB = inputData.getInt("expected_size_mb", 0)
                 if (expectedSizeMB > 0) {
                     fileSize = expectedSizeMB * 1024L * 1024L
-                    Log.d("SimpleModelDownloadWorker", "Using expected file size: $fileSize bytes")
                 }
             }
 
@@ -95,14 +91,11 @@ class SimpleModelDownloadWorker(
                             if (currentProgress > lastReportedProgress) {
                                 lastReportedProgress = currentProgress
                                 setProgress(workDataOf(KEY_PROGRESS to currentProgress))
-                                Log.d("SimpleModelDownloadWorker", "Progress: $currentProgress% ($downloadedSize / $fileSize)")
                             }
                         }
                     }
                 }
             }
-
-            Log.d("SimpleModelDownloadWorker", "Download complete")
 
             Result.success(workDataOf(KEY_PROGRESS to 100))
 

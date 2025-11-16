@@ -3,6 +3,7 @@ package com.jafforge.pocketllm.presentation.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jafforge.pocketllm.domain.model.ChatMessage
+import com.jafforge.pocketllm.domain.repository.ChatRepository
 import com.jafforge.pocketllm.domain.usecase.InitializeChatUseCase
 import com.jafforge.pocketllm.domain.usecase.SendMessageUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -13,6 +14,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
+    private val chatRepository: ChatRepository,
     private val initializeChatUseCase: InitializeChatUseCase,
     private val sendMessageUseCase: SendMessageUseCase
 ) : ViewModel() {
@@ -144,6 +146,11 @@ class ChatViewModel @Inject constructor(
         _uiState.update {
             it.copy(messages = emptyList())
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        chatRepository.cleanup()
     }
 }
 
