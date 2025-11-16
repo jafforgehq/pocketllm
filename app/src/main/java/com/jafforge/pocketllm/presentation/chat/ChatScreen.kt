@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +30,7 @@ import kotlinx.coroutines.delay
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jafforge.pocketllm.domain.model.ChatMessage
+import com.jafforge.pocketllm.presentation.chat.components.SettingsBottomSheet
 import com.jafforge.pocketllm.ui.theme.CornerRadii
 import com.jafforge.pocketllm.ui.theme.Spacing
 
@@ -38,6 +40,7 @@ fun ChatScreen(
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val modelSettings by viewModel.modelSettings.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var messageText by rememberSaveable { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
@@ -90,6 +93,16 @@ fun ChatScreen(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false }
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("Settings") },
+                                onClick = {
+                                    viewModel.onAction(ChatAction.OpenSettings)
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Settings, contentDescription = null)
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("New Chat") },
                                 onClick = {
@@ -214,6 +227,14 @@ fun ChatScreen(
                     }
                 }
             }
+        }
+
+        if (uiState.showSettings) {
+            SettingsBottomSheet(
+                settings = modelSettings,
+                onDismiss = { viewModel.onAction(ChatAction.CloseSettings) },
+                onSave = { viewModel.onAction(ChatAction.SaveSettings(it)) }
+            )
         }
     }
 }
@@ -343,14 +364,31 @@ private fun MessageBubble(message: ChatMessage) {
 
                 Spacer(modifier = Modifier.height(Spacing.xs))
 
-                Text(
-                    text = message.formattedTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (message.isUser)
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                    else
-                        MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = message.formattedTime,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (message.isUser)
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                        else
+                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f)
+                    )
+
+                    if (!message.isUser && message.isComplete && message.tokensPerSecond != null) {
+                        Text(
+                            text = "${message.tokensGenerated} tokens • %.1f tok/s • %.1fs".format(
+                                message.tokensPerSecond,
+                                message.generationTimeMs!! / 1000f
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f)
+                        )
+                    }
+                }
             }
         }
     }

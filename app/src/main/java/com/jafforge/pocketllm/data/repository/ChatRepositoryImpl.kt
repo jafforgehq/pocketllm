@@ -4,7 +4,9 @@ import android.content.Context
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
 import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import com.jafforge.pocketllm.domain.exception.ModelInitializationException
+import com.jafforge.pocketllm.domain.model.ModelSettings
 import com.jafforge.pocketllm.domain.repository.ChatRepository
+import com.jafforge.pocketllm.domain.repository.GenerationResult
 import com.jafforge.pocketllm.domain.repository.ModelRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -26,13 +28,7 @@ class ChatRepositoryImpl @Inject constructor(
     private var currentSession: LlmInferenceSession? = null
     private var isInitializing = false
     private val initializationMutex = Mutex()
-
-    private companion object {
-        const val DEFAULT_TEMPERATURE = 0.7f
-        const val DEFAULT_TOP_K = 40
-        const val DEFAULT_TOP_P = 0.95f
-        const val DEFAULT_MAX_TOKENS = 1024
-    }
+    private var currentSettings = ModelSettings.DEFAULT
 
     override suspend fun initializeModel() {
         initializationMutex.withLock {
@@ -56,7 +52,7 @@ class ChatRepositoryImpl @Inject constructor(
                     context,
                     LlmInference.LlmInferenceOptions.builder()
                         .setModelPath(modelPath)
-                        .setMaxTokens(DEFAULT_MAX_TOKENS)
+                        .setMaxTokens(currentSettings.maxTokens)
                         .build()
                 )
 
@@ -77,6 +73,14 @@ class ChatRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateSettings(settings: ModelSettings) {
+        currentSettings = settings
+        // Only recreate session if model is already initialized
+        if (llmInference != null) {
+            createNewSession()
+        }
+    }
+
     private fun createNewSession() {
         val inference = llmInference ?: return
 
@@ -85,9 +89,9 @@ class ChatRepositoryImpl @Inject constructor(
             currentSession = null
 
             val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
-                .setTemperature(DEFAULT_TEMPERATURE)
-                .setTopK(DEFAULT_TOP_K)
-                .setTopP(DEFAULT_TOP_P)
+                .setTemperature(currentSettings.temperature)
+                .setTopK(currentSettings.topK)
+                .setTopP(currentSettings.topP)
                 .build()
 
             currentSession = LlmInferenceSession.createFromOptions(inference, sessionOptions)
@@ -96,23 +100,40 @@ class ChatRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun generateResponse(prompt: String): Flow<String> = flow {
+    override suspend fun generateResponse(prompt: String): Flow<GenerationResult> = flow {
         val session = currentSession ?: throw IllegalStateException("Session not initialized")
 
         try {
+            val startTime = System.currentTimeMillis()
+
             session.addQueryChunk(prompt)
             val rawResponse = session.generateResponse()
             val cleanedResponse = cleanResponse(rawResponse)
 
-            emit(cleanedResponse.ifBlank {
+            val endTime = System.currentTimeMillis()
+            val generationTimeMs = endTime - startTime
+
+            val finalResponse = cleanedResponse.ifBlank {
                 rawResponse.ifBlank {
                     "I apologize, but I couldn't generate a proper response."
                 }
-            })
+            }
+
+            val tokenCount = estimateTokenCount(finalResponse)
+
+            emit(GenerationResult(
+                text = finalResponse,
+                generationTimeMs = generationTimeMs,
+                tokenCount = tokenCount
+            ))
         } catch (e: Exception) {
             throw e
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun estimateTokenCount(text: String): Int {
+        return (text.split(Regex("\\s+")).size * 1.3).toInt()
+    }
 
     private fun cleanResponse(response: String): String {
         return response

@@ -16,7 +16,8 @@ import javax.inject.Inject
 class ChatViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
     private val initializeChatUseCase: InitializeChatUseCase,
-    private val sendMessageUseCase: SendMessageUseCase
+    private val sendMessageUseCase: SendMessageUseCase,
+    private val settingsRepository: com.jafforge.pocketllm.data.repository.SettingsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -25,6 +26,12 @@ class ChatViewModel @Inject constructor(
     private val _uiEvent = MutableSharedFlow<ChatUiEvent>()
     val uiEvent: SharedFlow<ChatUiEvent> = _uiEvent.asSharedFlow()
 
+    val modelSettings = settingsRepository.settings.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        com.jafforge.pocketllm.domain.model.ModelSettings.DEFAULT
+    )
+
     init {
         initializeChat()
     }
@@ -32,6 +39,10 @@ class ChatViewModel @Inject constructor(
     private fun initializeChat() {
         viewModelScope.launch {
             _uiState.update { it.copy(isInitializing = true, error = null) }
+
+            // Load and apply saved settings first
+            val savedSettings = modelSettings.value
+            chatRepository.updateSettings(savedSettings)
 
             initializeChatUseCase()
                 .onSuccess {
@@ -64,6 +75,17 @@ class ChatViewModel @Inject constructor(
         when (action) {
             is ChatAction.SendMessage -> sendMessage(action.message)
             ChatAction.ClearChat -> clearChat()
+            ChatAction.OpenSettings -> _uiState.update { it.copy(showSettings = true) }
+            ChatAction.CloseSettings -> _uiState.update { it.copy(showSettings = false) }
+            is ChatAction.SaveSettings -> saveSettings(action.settings)
+        }
+    }
+
+    private fun saveSettings(settings: com.jafforge.pocketllm.domain.model.ModelSettings) {
+        viewModelScope.launch {
+            settingsRepository.updateSettings(settings)
+            chatRepository.updateSettings(settings)
+            _uiEvent.emit(ChatUiEvent.ShowError("Settings saved! Changes will apply to new messages."))
         }
     }
 
@@ -92,8 +114,8 @@ class ChatViewModel @Inject constructor(
 
             try {
                 sendMessageUseCase(message)
-                    .collect { fullResponse ->
-                        simulateStreamingResponse(aiMessageId, fullResponse)
+                    .collect { result ->
+                        simulateStreamingResponse(aiMessageId, result.text, result.generationTimeMs, result.tokenCount)
                     }
             } catch (e: Exception) {
                 _uiState.update {
@@ -107,7 +129,12 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private suspend fun simulateStreamingResponse(messageId: String, fullResponse: String) {
+    private suspend fun simulateStreamingResponse(
+        messageId: String,
+        fullResponse: String,
+        generationTimeMs: Long,
+        tokenCount: Int
+    ) {
         val words = fullResponse.split(" ")
         val totalWords = words.size
         var currentText = ""
@@ -125,7 +152,9 @@ class ChatViewModel @Inject constructor(
                             if (msg.id == messageId) {
                                 msg.copy(
                                     content = currentText,
-                                    isComplete = isLastWord
+                                    isComplete = isLastWord,
+                                    generationTimeMs = if (isLastWord) generationTimeMs else null,
+                                    tokensGenerated = if (isLastWord) tokenCount else null
                                 )
                             } else {
                                 msg
@@ -159,12 +188,16 @@ data class ChatUiState(
     val isInitializing: Boolean = false,
     val isModelReady: Boolean = false,
     val isGenerating: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val showSettings: Boolean = false
 )
 
 sealed interface ChatAction {
     data class SendMessage(val message: String) : ChatAction
     data object ClearChat : ChatAction
+    data object OpenSettings : ChatAction
+    data object CloseSettings : ChatAction
+    data class SaveSettings(val settings: com.jafforge.pocketllm.domain.model.ModelSettings) : ChatAction
 }
 
 sealed interface ChatUiEvent {
