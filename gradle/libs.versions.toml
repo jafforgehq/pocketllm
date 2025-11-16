@@ -21,10 +21,6 @@ archCoreTesting = "2.2.0"
 robolectric = "4.13"
 androidxTestCore = "1.6.1"
 hilt = "2.57.1"
-googleGmsGoogleServices = "4.4.3"
-firebaseAnalytics = "23.0.0"
-firebaseCrashlytics = "20.0.0"
-googleFirebaseCrashlytics = "3.0.6"
 securityCrypto = "1.1.0-alpha06"
 
 [libraries]
@@ -59,8 +55,6 @@ arch-core-testing = { module = "androidx.arch.core:core-testing", version.ref = 
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 tasks-genai = { module = "com.google.mediapipe:tasks-genai", version.ref = "tasksGenai" }
-firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics", version.ref = "firebaseAnalytics" }
-firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics", version.ref = "firebaseCrashlytics" }
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 
 [plugins]
@@ -69,5 +63,3 @@ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-google-gms-google-services = { id = "com.google.gms.google-services", version.ref = "googleGmsGoogleServices" }
-google-firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "googleFirebaseCrashlytics" }

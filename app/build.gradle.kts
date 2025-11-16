@@ -5,8 +5,6 @@ plugins {
     alias(libs.plugins.hilt.android)
     id("kotlin-kapt")
     id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"
-    alias(libs.plugins.google.gms.google.services)
-    alias(libs.plugins.google.firebase.crashlytics)
 }
 
 android {
@@ -69,8 +67,6 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.navigation.compose)
-    implementation(libs.firebase.analytics)
-    implementation(libs.firebase.crashlytics)
     kapt(libs.hilt.compiler)
     
     // Coroutines
