@@ -1,6 +1,7 @@
 package com.jafforge.pocketllm.presentation.chat
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -65,7 +66,9 @@ fun ChatScreen(
 
     if (uiState.isInitializing) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -74,7 +77,10 @@ fun ChatScreen(
             ) {
                 CircularProgressIndicator()
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Initializing model...")
+                Text(
+                    text = "Initializing model...",
+                    color = MaterialTheme.colorScheme.onBackground
+                )
             }
         }
         return

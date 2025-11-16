@@ -1,5 +1,7 @@
 # PocketLLM
 
+[![Build & Test](https://github.com/jafforgehq/pocketllm/actions/workflows/build.yml/badge.svg)](https://github.com/jafforgehq/pocketllm/actions/workflows/build.yml)
+
 An Android app that runs Google's Gemma 3n language model locally on your device using MediaPipe. Built as a portfolio project to demonstrate modern Android development practices.
 
 ## Features

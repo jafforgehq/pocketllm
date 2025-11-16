@@ -27,6 +27,17 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    - name: Run unit tests
+      run: ./gradlew test --stacktrace
+
+    - name: Upload test results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-results
+        path: app/build/test-results/
+        retention-days: 30
+
     - name: Build debug APK
       run: ./gradlew assembleDebug --stacktrace
 
