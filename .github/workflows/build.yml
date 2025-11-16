@@ -42,7 +42,7 @@ jobs:
       uses: softprops/action-gh-release@v1
       with:
         tag_name: build-${{ github.run_number }}
-        name: Build ${{ github.run_number }}
+        name: PocketLLM Release
         body: |
           Automated build from commit ${{ github.sha }}
 
