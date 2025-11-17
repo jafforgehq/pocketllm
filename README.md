@@ -101,6 +101,11 @@ Built with MockK for mocking and Turbine for Flow testing.
 
 MIT License.
 
+## Demo
+
+![App Demo](assets/demo.gif)
+
+
 ## Acknowledgments
 
 - [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/guide) for on-device AI inference
