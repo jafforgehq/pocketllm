@@ -103,7 +103,7 @@ MIT License.
 
 ## Demo
 
-![App Demo](assets/demo.gif)
+<img src="assets/demo.gif" width="450" />
 
 
 ## Acknowledgments
