@@ -3,6 +3,9 @@ name: Build APK
 on:
   push:
     branches: [ main ]
+    # Workflow-only maintenance should not publish a new APK.
+    paths-ignore:
+      - '.github/workflows/**'
   pull_request:
     branches: [ main ]
 
